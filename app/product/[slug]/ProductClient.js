@@ -33,6 +33,7 @@ import {
   filterValidProductImages,
 } from "@/components/product/PdpGalleryWidgets";
 import { isOpenBoxEligible, CLEARANCE_PHONE } from "@/lib/openBoxHelper";
+import { formatGetItByText } from "@/lib/pdpDeliveryDateHelper";
 import { FiShoppingCart } from "react-icons/fi";
 import { TbTruckDelivery } from "react-icons/tb";
 import { IoFastFoodOutline, IoReload, IoCardOutline, IoShieldCheckmark, IoStorefront, IoLocationOutline } from "react-icons/io5";
@@ -2710,7 +2711,18 @@ export default function ProductClient({ initialProduct = null, lspPdpEnabled = f
                           ? "Checking delivery..."
                           : deliveryInfo?.available === false
                             ? (deliveryInfo?.message || "Not Available for Delivery at Your Location")
-                            : (deliveryInfo?.message || "Delivery in 2 Days")}
+                            : formatGetItByText(
+                                deliveryInfo?.etaDate ||
+                                  deliveryInfo?.deliveryDate ||
+                                  (Number(deliveryInfo?.deliveryDays) > 0
+                                    ? Number(deliveryInfo.deliveryDays)
+                                    : null) ||
+                                  (Number(deliveryInfo?.days) > 0
+                                    ? Number(deliveryInfo.days)
+                                    : null) ||
+                                  deliveryInfo?.message,
+                                { fallback: deliveryInfo?.message || "Delivery in 2 Days" }
+                              )}
                       </span>
                     </div>
                     <div className="p-2.5 text-center">
