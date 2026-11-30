@@ -36,6 +36,11 @@ import {
   isValidDeliveryPincode,
 } from "@/lib/cart/deliveryEstimate";
 
+function isUniletCashOnDeliveryEnabled() {
+  const flag = String(process.env.UniletCashOnDeliveryActive || "").trim().toLowerCase();
+  return flag === "true" || flag === "1";
+}
+
 const loadRazorpay = () => {
   return new Promise((resolve) => {
     const script = document.createElement('script');
@@ -1443,6 +1448,10 @@ export default function CheckoutPage() {
     );
 
   const isKarnataka = formData.deliveryType === 'store' ? Boolean(isKarnatakaStorePickup) : Boolean(isKarnatakaDelivery);
+  const uniletCashOnly =
+    isUniletCashOnDeliveryEnabled() &&
+    isKarnataka &&
+    (formData.deliveryType === 'home' || formData.deliveryType === 'store');
 
   const hasUniletItems = useMemo(() => {
     return cartItems.some((item) => {
@@ -1875,13 +1884,23 @@ export default function CheckoutPage() {
     }
   };
 
+  useEffect(() => {
+    if (uniletCashOnly) {
+      if (paymentMethod !== 'Cash on Delivery') setPaymentMethod('Cash on Delivery');
+      return;
+    }
+    if (formData.deliveryType === 'home' && paymentMethod === 'Cash on Delivery') {
+      setPaymentMethod('online');
+    }
+  }, [uniletCashOnly, formData.deliveryType, paymentMethod]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     // Visual-only convenience: when switching to store pickup, surface "Pay at store" as the
     // highlighted payment option to match the in-store collection flow shown in the design.
     if (name === 'deliveryType') {
-      if (value === 'store') {
+      if (value === 'store' || (value === 'home' && uniletCashOnly)) {
         setPaymentMethod('Cash on Delivery');
       } else if (value === 'home' && paymentMethod === 'Cash on Delivery') {
         setPaymentMethod('online');
@@ -2207,13 +2226,6 @@ export default function CheckoutPage() {
         return;
       }
 
-      if (formData.deliveryType === 'home' && paymentMethod === 'Cash on Delivery') {
-        toast.error('Cash on delivery is not available for home delivery. Please select online payment.');
-        setPaymentMethod('online');
-        setIsSubmitting(false);
-        return;
-      }
-
       if (formData.deliveryType === 'store' && !formData.selectedStore) {
         toast.error('Please select a pickup store before continuing to payment.');
         return;
@@ -2322,6 +2334,18 @@ export default function CheckoutPage() {
               : (isKarnatakaPincode(normHeaderPin) || /karnataka/i.test(currentSt))
           );
 
+      const placeAsUniletCash =
+        isUniletCashOnDeliveryEnabled() &&
+        Boolean(isKarnataka) &&
+        (formData.deliveryType === 'home' || formData.deliveryType === 'store');
+      if (formData.deliveryType === 'home' && paymentMethod === 'Cash on Delivery' && !placeAsUniletCash) {
+        toast.error('Cash on delivery is not available for home delivery. Please select online payment.');
+        setPaymentMethod('online');
+        setIsSubmitting(false);
+        return;
+      }
+      const activePaymentMethod = placeAsUniletCash ? 'Cash on Delivery' : paymentMethod;
+
       if (shippingAddress?.pincode) {
         try {
           setPincode(shippingAddress.pincode);
@@ -2342,11 +2366,11 @@ export default function CheckoutPage() {
       let order_number = buildOrderNumber(isKarnataka);
       let paymentId = '', paymentStatus = '', paymentMode = '';
 
-      if (paymentMethod === 'Cash on Delivery') {
+      if (activePaymentMethod === 'Cash on Delivery') {
         paymentId = 'COD_' + Date.now(); paymentStatus = 'pending'; paymentMode = 'Cash on Delivery';
-      } else if (paymentMethod === 'pay_at_store') {
+      } else if (activePaymentMethod === 'pay_at_store') {
         paymentId = 'PAS_' + Date.now(); paymentStatus = 'pending'; paymentMode = 'Pay at Store';
-      } else if (paymentMethod === 'online' || paymentMethod === 'emi') {
+      } else if (activePaymentMethod === 'online' || activePaymentMethod === 'emi') {
         try {
           const orderRes = await fetch('/api/orders/add', {
             method: 'POST', headers: getAuthHeaders(),
@@ -2373,7 +2397,7 @@ export default function CheckoutPage() {
               promotion_code_applied: appliedCoupon?.offer_code || null,
               promotion_discount_applied: appliedCoupon ? (orderSummary.discount || 0) : 0,
 
-              customer_comments: comments, payment_method: paymentMethod, payment_type: isKarnataka ? 'PayU' : paymentMode,
+              customer_comments: comments, payment_method: activePaymentMethod, payment_type: isKarnataka ? 'PayU' : paymentMode,
               order_status: 'payment_initialized',
               delivery_type: formData.deliveryType === 'store' ? 'store_pickup' : 'home',
               pickup_store: formData.deliveryType === 'store' ? formData.selectedStore : null,
@@ -2448,7 +2472,7 @@ export default function CheckoutPage() {
             return;
           }
 
-          let result = await handleOnlinePayment(paidTotal, paymentMethod === 'emi', order_number);
+          let result = await handleOnlinePayment(paidTotal, activePaymentMethod === 'emi', order_number);
           paymentId = result.paymentId; paymentStatus = result.status; paymentMode = result.mode;
         } catch (error) { toast.error(`Payment failed: ${error.message}`); setIsSubmitting(false); return; }
       }
@@ -2493,8 +2517,8 @@ export default function CheckoutPage() {
           promotion_code_applied: appliedCoupon?.offer_code || null,
           promotion_discount_applied: appliedCoupon ? (orderSummary.discount || 0) : 0,
 
-          customer_comments: comments, payment_method: paymentMethod, payment_type: paymentMode,
-          order_status: paymentMethod === 'pay_at_store' ? 'pending' : 'ordered',
+          customer_comments: comments, payment_method: activePaymentMethod, payment_type: paymentMode,
+          order_status: activePaymentMethod === 'pay_at_store' ? 'pending' : 'ordered',
           delivery_type: formData.deliveryType === 'store' ? 'store_pickup' : 'home',
           pickup_store: formData.deliveryType === 'store' ? formData.selectedStore : null,
           pickup_type: formData.deliveryType === 'store' ? formData.selectedStore : null,
@@ -2967,8 +2991,17 @@ export default function CheckoutPage() {
                 return (
                   <>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {[
-                        {
+                      {(() => {
+                        const cashOption = {
+                          value: 'Cash on Delivery', icon: (
+                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                            </svg>
+                          ),
+                          label: 'Cash on delivery',
+                          sub: formData.deliveryType === 'home' ? 'Pay when your order is delivered' : 'Pay when you pickup at store'
+                        };
+                        const onlineOption = {
                           value: 'online', icon: (
                             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
@@ -2976,24 +3009,21 @@ export default function CheckoutPage() {
                           ),
                           label: 'Online payment',
                           sub: 'UPI, Cards, Netbanking'
-                        },
-                        ...(formData.deliveryType === 'store' ? [{
-                          value: 'Cash on Delivery', icon: (
-                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-                            </svg>
-                          ),
-                          label: 'Cash on delivery',
-                          sub: 'Pay when you pickup at store'
-                        }] : []),
-                        {
+                        };
+                        const emiOption = {
                           value: 'emi', icon: (
                             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                             </svg>
                           ), label: 'EMI options', sub: 'Easy EMI from leading banks'
-                        },
-                      ].map(opt => (
+                        };
+                        if (uniletCashOnly) return [cashOption];
+                        return [
+                          onlineOption,
+                          ...(formData.deliveryType === 'store' ? [cashOption] : []),
+                          emiOption,
+                        ];
+                      })().map(opt => (
                         <button
                           key={opt.value}
                           type="button"
