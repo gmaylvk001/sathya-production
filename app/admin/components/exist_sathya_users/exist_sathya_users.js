@@ -254,7 +254,7 @@ export default function ExistSathyaUsersComponent() {
 
   const BULK_BATCH = 100;
 
-  const runBulkMove = async ({ mode, ids = [], roleId = "" }) => {
+  const runBulkMove = async ({ mode, ids = [], roleId = "", matchMode = "strict" }) => {
     bulkAbortRef.current = false;
     setIsBulkMoving(true);
     setBulkProgress({
@@ -287,6 +287,7 @@ export default function ExistSathyaUsersComponent() {
             mode: "selected",
             ids: chunk,
             batchSize: BULK_BATCH,
+            matchMode,
           }, { timeout: 300000 });
           addTotals(response.data || {});
         }
@@ -299,6 +300,7 @@ export default function ExistSathyaUsersComponent() {
             mode,
             cursor,
             batchSize: BULK_BATCH,
+            matchMode,
           };
           if (mode === "role") payload.role_id = roleId;
           const response = await axios.post("/api/exist_sathya_users/move-bulk", payload, { timeout: 300000 });
@@ -311,8 +313,9 @@ export default function ExistSathyaUsersComponent() {
       }
 
       const stopped = bulkAbortRef.current ? " (stopped)" : "";
+      const modeNote = matchMode === "mobile_exist_id" ? " (skip only if Exist ID already moved / same mobile without Exist ID)" : "";
       setAlertMessage(
-        `✅ Bulk move completed${stopped}. Moved ${totals.moved}, skipped ${totals.skipped}, failed ${totals.failed}`
+        `✅ Bulk move completed${stopped}${modeNote}. Moved ${totals.moved}, skipped ${totals.skipped}, failed ${totals.failed}`
       );
       setShowAlert(true);
       setTimeout(() => setShowAlert(false), 5000);
@@ -416,6 +419,37 @@ export default function ExistSathyaUsersComponent() {
       return;
     }
     await runBulkMove({ mode: "all" });
+  };
+
+  // Separate bulk path: email alone does not block. Skip when Exist ID is already in Users
+  // (or mobile matches when Exist ID is empty). Conflicting email/mobile are left empty on insert.
+  const handleMoveUnmovedByMobileExistId = async () => {
+    const selectedUnmovedIds = selectedIds.filter((id) => {
+      const row = users.find((user) => String(user._id) === String(id));
+      return row && !row.is_moved;
+    });
+    const useSelected = selectedUnmovedIds.length > 0;
+    const confirmed = window.confirm(
+      `Bulk move ${useSelected ? `${selectedUnmovedIds.length} selected` : "all"} unmoved user(s) with mobile + Exist ID rules?\n\n` +
+        `• Skips only if Exist ID is already in Users, or if Exist ID is empty and mobile already exists\n` +
+        `• Same email with a different mobile / Exist ID will still move (email left empty if it already exists)\n` +
+        `• Row Move / Move all not-moved keep the old email check\n\n` +
+        `Runs in batches of ${BULK_BATCH}.` +
+        (useSelected ? "" : ` About ${notMovedCount} not-moved users.`)
+    );
+    if (!confirmed) return;
+    const typed = window.prompt("Type MOVE UNMOVED to confirm:");
+    if (typed !== "MOVE UNMOVED") {
+      setAlertMessage("❌ Bulk move unmoved cancelled");
+      setShowAlert(true);
+      setTimeout(() => setShowAlert(false), 3000);
+      return;
+    }
+    if (useSelected) {
+      await runBulkMove({ mode: "selected", ids: selectedUnmovedIds, matchMode: "mobile_exist_id" });
+      return;
+    }
+    await runBulkMove({ mode: "all", matchMode: "mobile_exist_id" });
   };
 
   const handleSubmit = async (e) => {
@@ -824,6 +858,15 @@ export default function ExistSathyaUsersComponent() {
               >
                 Move all not-moved
               </button>
+              <button
+                type="button"
+                onClick={handleMoveUnmovedByMobileExistId}
+                disabled={isBulkMoving || notMovedCount === 0}
+                className="p-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-md transition text-sm disabled:opacity-50"
+                title="Moves unmoved users; skips only when Exist ID is already in Users (or empty Exist ID with same mobile). Same email with different mobile/Exist ID still moves."
+              >
+                Bulk move unmoved (mobile + Exist ID)
+              </button>
               <div className="inline-flex items-center gap-1 text-sm">
                 <span className="text-gray-700">Move pages</span>
                 <input
@@ -855,7 +898,7 @@ export default function ExistSathyaUsersComponent() {
               </div>
               <span className="ml-auto text-xs text-gray-500 inline-flex items-center gap-1">
                 <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: "#fff9c4" }} />
-                Light yellow = password is empty. Move copies password if present; if first/last name exists and password is empty it generates first-letter + 1234567 + first-letter; if no first and last name, password stays null. Email is optional.
+                Light yellow = password is empty. Move copies password if present; if first/last name exists and password is empty it generates first-letter + 1234567 + first-letter; if no first and last name, password stays null. Email is optional. &quot;Bulk move unmoved (mobile + Exist ID)&quot; ignores email-only conflicts.
               </span>
             </div>
             <hr className="border-t border-gray-200 mb-4" />
