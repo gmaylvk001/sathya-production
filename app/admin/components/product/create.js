@@ -1789,8 +1789,8 @@ export default function AddProductPage({ mode = "add", productData = null, produ
   const validateStep = (step) => {
     switch (step) {
       case 1:
-        if (!product.name || !product.item_code || !product.price || !product.special_price || product.quantity === "" || product.quantity === null || product.quantity === undefined || !selectedCategory || !brand) {
-          return "Please fill in all required fields: Product Name, Item Code, ,Category,Price,Special Price and brand.";
+        if (!product.name || !product.item_code || !product.price || product.quantity === "" || product.quantity === null || product.quantity === undefined || !selectedCategory || !brand) {
+          return "Please fill in all required fields: Product Name, Item Code, Category, Price and brand.";
         }
         break;
       case 2:
@@ -1806,7 +1806,6 @@ export default function AddProductPage({ mode = "add", productData = null, produ
               v.options?.trim() &&
               v.item_code?.trim() &&
               v.price !== '' && v.price !== null &&
-              v.special_price !== '' && v.special_price !== null &&
               v.quantity !== '' && v.quantity !== null &&
               v.stock_status?.trim() &&
               v.status?.trim();
@@ -1931,7 +1930,9 @@ export default function AddProductPage({ mode = "add", productData = null, produ
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Selling Price</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Selling Price
+                </label>
                 <input type="number" name="special_price" value={product.special_price} onChange={handleChange} className="w-full border p-2 rounded" />
               </div>
             </div>
