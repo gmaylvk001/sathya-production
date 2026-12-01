@@ -20,7 +20,10 @@ export function isProductOutOfStock(
   if (
     rawStatus === "out of stock" ||
     rawStatus === "outofstock" ||
-    rawStatus === "out_of_stock"
+    rawStatus === "out_of_stock" ||
+    rawStatus === "sold out" ||
+    rawStatus === "soldout" ||
+    rawStatus === "sold_out"
   ) {
     return true;
   }
@@ -64,6 +67,20 @@ export function isHomeProductInStock(product) {
 
   if (isProductOutOfStock(product)) {
     return false;
+  }
+
+  const rawQty =
+    product.quantity !== undefined && product.quantity !== null
+      ? product.quantity
+      : product.stockQuantity !== undefined && product.stockQuantity !== null
+        ? product.stockQuantity
+        : product.stock_quantity;
+
+  if (rawQty !== undefined && rawQty !== null && rawQty !== "") {
+    const numericQty = Number(rawQty);
+    if (!Number.isFinite(numericQty) || numericQty < 10) {
+      return false;
+    }
   }
 
   if (

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRegion } from "@/context/RegionContext";
 import { COMPONENT_TYPES } from "@/lib/categoryPageComponents/registry";
+import { filterHomeInStockProducts } from "@/components/product/AvailableInStoreNotice";
 import CategoryTopBanner from "./categoryTopbanner";
 import CategoryImageCarousel from "./categoryImageCarousel";
 import CategoryProductCarousel from "./categoryProductCarousel";
@@ -113,10 +114,13 @@ export default function CategoryPageRenderer({
           );
         }
         if (item.type === COMPONENT_TYPES.PRODUCT_CAROUSEL) {
+          const inStockProducts = filterHomeInStockProducts(item.config?.products);
+          if (!inStockProducts.length) return null;
           return (
             <CategoryProductCarousel
               key={item.instanceId ? `${item.instanceId}-${idx}` : idx}
-              config={item.config}
+              config={{ ...item.config, products: inStockProducts }}
+              hideOutOfStock
             />
           );
         }
@@ -124,7 +128,11 @@ export default function CategoryPageRenderer({
           return (
             <CategoryBannerSideProducts
               key={item.instanceId ? `${item.instanceId}-${idx}` : idx}
-              config={item.config}
+              config={{
+                ...item.config,
+                products: filterHomeInStockProducts(item.config?.products),
+              }}
+              hideOutOfStock
             />
           );
         }
@@ -132,7 +140,11 @@ export default function CategoryPageRenderer({
           return (
             <CategoryBannerFourProducts
               key={item.instanceId ? `${item.instanceId}-${idx}` : idx}
-              config={item.config}
+              config={{
+                ...item.config,
+                products: filterHomeInStockProducts(item.config?.products),
+              }}
+              hideOutOfStock
             />
           );
         }
@@ -140,7 +152,11 @@ export default function CategoryPageRenderer({
           return (
             <CategoryBannerGrid
               key={item.instanceId ? `${item.instanceId}-${idx}` : idx}
-              config={item.config}
+              config={{
+                ...item.config,
+                products: filterHomeInStockProducts(item.config?.products),
+              }}
+              hideOutOfStock
             />
           );
         }
@@ -153,10 +169,13 @@ export default function CategoryPageRenderer({
           );
         }
         if (item.type === COMPONENT_TYPES.SINGLE_BANNER_PRODUCTS) {
+          const inStockProducts = filterHomeInStockProducts(item.config?.products);
+          if (!inStockProducts.length) return null;
           return (
             <CategorySingleBannerProducts
               key={item.instanceId ? `${item.instanceId}-${idx}` : idx}
-              config={item.config}
+              config={{ ...item.config, products: inStockProducts }}
+              hideOutOfStock
             />
           );
         }
