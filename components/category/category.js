@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { ChevronDown, ChevronUp } from "react-feather";
 import { getDiscountInfo } from "@/lib/discountHelper";
+import PriceBlock from "@/components/product/PriceBlock";
 export default function CategoryPage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -288,25 +289,10 @@ export default function CategoryPage() {
                   </Link>
                 </h3>
                 {(() => {
-                  const { discountPercent, showDiscount } = getDiscountInfo(product.price, product.special_price);
+                  const { showDiscount } = getDiscountInfo(product.price, product.special_price);
                   const displayPrice = showDiscount ? product.special_price : (product.special_price || product.price);
-                  const savings = showDiscount && product.price > displayPrice ? product.price - displayPrice : 0;
                   return (
-                    <div className="flex items-baseline gap-2 mb-4 flex-wrap">
-                      <span className="text-xl font-bold text-gray-900">
-                        ₹{Number(displayPrice).toLocaleString("en-IN")}
-                      </span>
-                      {showDiscount && savings > 0 && (
-                        <span className="text-sm text-gray-400 line-through font-normal">
-                          ₹{Number(product.price).toLocaleString("en-IN")}
-                        </span>
-                      )}
-                      {showDiscount && savings > 0 && (
-                        <span className="text-sm font-semibold text-[#d72828]">
-                          Save ₹{Number(savings).toLocaleString("en-IN")}
-                        </span>
-                      )}
-                    </div>
+                    <PriceBlock price={displayPrice} mrp={product.price} className="mb-4" />
                   );
                 })()}
                 <button className="w-full bg-[#d72828] text-white py-2 rounded hover:bg-[#d72828]">

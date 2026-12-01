@@ -6,6 +6,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay } from "swiper/modules";
 import Link from "next/link";
 import { getDiscountInfo } from "@/lib/discountHelper";
+import PriceBlock from "@/components/product/PriceBlock";
 
 import "swiper/css";
 import "swiper/css/navigation";
@@ -852,25 +853,10 @@ export default function StoreDetail() {
                       {prod.name}
                     </p>
                     {(() => {
-                      const { discountPercent, showDiscount } = getDiscountInfo(prod.price, prod.special_price);
+                      const { showDiscount } = getDiscountInfo(prod.price, prod.special_price);
                       const displayPrice = showDiscount ? prod.special_price : (prod.special_price || prod.price);
-                      const savings = showDiscount && prod.price > displayPrice ? prod.price - displayPrice : 0;
                       return (
-                        <div className="flex items-baseline gap-1.5 w-full justify-center flex-wrap">
-                          <span className="text-[13px] font-bold text-gray-900">
-                            ₹{Number(displayPrice).toLocaleString("en-IN")}
-                          </span>
-                          {showDiscount && savings > 0 && (
-                            <span className="text-[11px] text-gray-400 line-through font-normal">
-                              ₹{Number(prod.price).toLocaleString("en-IN")}
-                            </span>
-                          )}
-                          {showDiscount && savings > 0 && (
-                            <span className="text-[11px] font-semibold text-[#d72828]">
-                              Save ₹{Number(savings).toLocaleString("en-IN")}
-                            </span>
-                          )}
-                        </div>
+                        <PriceBlock price={displayPrice} mrp={prod.price} className="items-center" />
                       );
                     })()}
                   </div>
