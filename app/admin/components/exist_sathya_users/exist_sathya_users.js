@@ -204,6 +204,11 @@ export default function ExistSathyaUsersComponent() {
   };
 
   const handleDelete = async (userId) => {
+    const confirmed = window.confirm(
+      "Delete this exist user from the Exist Users collection? This cannot be undone. Live Users are not deleted."
+    );
+    if (!confirmed) return;
+
     try {
       const response = await axios.delete("/api/exist_sathya_users/delete", {
         data: { userId },
@@ -221,7 +226,7 @@ export default function ExistSathyaUsersComponent() {
         setTimeout(() => setShowAlert(false), 3000);
       }
     } catch (error) {
-      setAlertMessage("❌ Error deleting user");
+      setAlertMessage(error.response?.data?.error || "❌ Error deleting user");
       setShowAlert(true);
       setTimeout(() => setShowAlert(false), 3000);
     }
@@ -552,6 +557,7 @@ export default function ExistSathyaUsersComponent() {
   // Counters come from the server summary (whole table), not from the current page.
   const roleOptions = summary.roleOptions || [];
   const notMovedCount = summary.notMoved || 0;
+  const movedCount = summary.moved || 0;
   const roleNotMovedCount = roleFilter
     ? (summary.notMovedByRole?.[roleFilter] || 0)
     : 0;
@@ -581,13 +587,26 @@ export default function ExistSathyaUsersComponent() {
     );
   };
 
+  const selectMovedOnPage = () => {
+    setSelectedIds(
+      users.filter((user) => user.is_moved).map((user) => String(user._id))
+    );
+  };
+
+  // Selected bulk delete: only moved rows in the selection are removed from the collection.
   const handleBulkDelete = async () => {
     if (!selectedIds.length) {
       return;
     }
 
+    const selectedMovedCount = users.filter(
+      (user) => selectedIds.includes(String(user._id)) && user.is_moved
+    ).length;
     const confirmed = window.confirm(
-      `Delete ${selectedIds.length} selected user(s)? This cannot be undone.`
+      `Delete moved users from the selected rows?\n\n` +
+        `${selectedIds.length} selected on this page context; only moved rows are deleted from Exist Users.\n` +
+        `Unmoved selected rows stay. Live Users are not deleted.\n` +
+        `About ${selectedMovedCount} moved on this page in the selection (server re-checks).`
     );
     if (!confirmed) {
       return;
@@ -596,12 +615,13 @@ export default function ExistSathyaUsersComponent() {
     setIsBulkDeleting(true);
     try {
       const response = await axios.delete("/api/exist_sathya_users/delete", {
-        data: { userIds: selectedIds },
+        data: { userIds: selectedIds, movedOnly: true },
+        timeout: 300000,
       });
 
-      setAlertMessage(`✅ ${response.data.message || "Users deleted successfully!"}`);
+      setAlertMessage(`✅ ${response.data.message || "Moved users deleted successfully!"}`);
       setShowAlert(true);
-      setTimeout(() => setShowAlert(false), 3000);
+      setTimeout(() => setShowAlert(false), 4000);
       setSelectedIds([]);
       setCurrentPage(1);
       fetchUsers();
@@ -609,6 +629,47 @@ export default function ExistSathyaUsersComponent() {
       setAlertMessage(error.response?.data?.error || "❌ Error deleting users");
       setShowAlert(true);
       setTimeout(() => setShowAlert(false), 3000);
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
+
+  // Bulk: delete every moved exist row from the collection.
+  const handleDeleteAllMoved = async () => {
+    if (!movedCount) {
+      showTimedAlert("❌ No moved users to delete");
+      return;
+    }
+    const confirmed = window.confirm(
+      `Delete ALL ${movedCount} moved exist user(s) from the Exist Users collection?\n\n` +
+        `Only rows already in live Users are removed.\n` +
+        `Unmoved exist users and live Users stay.\n` +
+        `This cannot be undone.`
+    );
+    if (!confirmed) return;
+    const typed = window.prompt("Type DELETE MOVED to confirm:");
+    if (typed !== "DELETE MOVED") {
+      showTimedAlert("❌ Delete moved cancelled");
+      return;
+    }
+
+    setIsBulkDeleting(true);
+    try {
+      const response = await axios.delete("/api/exist_sathya_users/delete", {
+        data: { move_status: "moved" },
+        timeout: 300000,
+      });
+      setAlertMessage(`✅ ${response.data.message || "Moved users deleted successfully!"}`);
+      setShowAlert(true);
+      setTimeout(() => setShowAlert(false), 5000);
+      setSelectedIds([]);
+      setCurrentPage(1);
+      fetchUsers();
+    } catch (error) {
+      setAlertMessage(error.response?.data?.error || "❌ Error deleting moved users");
+      setShowAlert(true);
+      setTimeout(() => setShowAlert(false), 4000);
+      fetchUsers();
     } finally {
       setIsBulkDeleting(false);
     }
@@ -767,11 +828,16 @@ export default function ExistSathyaUsersComponent() {
             {showAlert && !isModalOpen && !isImportOpen && (
               <div className="bg-green-500 text-white px-4 py-2 rounded-md mb-4 text-center">{alertMessage}</div>
             )}
-            <div className="bg-red-600 text-white px-4 py-2 rounded-md mb-4 font-semibold">
-              Not moved users: {notMovedCount}
-              {isLoading && users.length > 0 && (
-                <span className="ml-3 text-xs font-normal opacity-80">Updating...</span>
-              )}
+            <div className="flex flex-wrap gap-2 mb-4">
+              <div className="bg-red-600 text-white px-4 py-2 rounded-md font-semibold">
+                Not moved users: {notMovedCount}
+                {isLoading && users.length > 0 && (
+                  <span className="ml-3 text-xs font-normal opacity-80">Updating...</span>
+                )}
+              </div>
+              <div className="bg-green-600 text-white px-4 py-2 rounded-md font-semibold">
+                Moved users: {movedCount}
+              </div>
             </div>
             {bulkProgress && (
               <div className="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-2 rounded-md mb-4 text-sm">
@@ -807,8 +873,9 @@ export default function ExistSathyaUsersComponent() {
                     onClick={handleBulkDelete}
                     disabled={isBulkDeleting || isBulkMoving}
                     className="p-2 bg-red-500 hover:bg-red-600 text-white rounded-md transition disabled:opacity-50"
+                    title="Deletes only moved users among the selection from Exist Users collection"
                   >
-                    {isBulkDeleting ? "Deleting..." : "Delete selected"}
+                    {isBulkDeleting ? "Deleting..." : "Delete selected moved"}
                   </button>
                 </>
               )}
@@ -820,6 +887,16 @@ export default function ExistSathyaUsersComponent() {
                   className="p-2 border border-green-600 text-green-700 hover:bg-green-50 rounded-md transition text-sm disabled:opacity-50"
                 >
                   Select not-moved on this page
+                </button>
+              )}
+              {users.some((user) => user.is_moved) && (
+                <button
+                  type="button"
+                  onClick={selectMovedOnPage}
+                  disabled={isBulkMoving || isBulkDeleting}
+                  className="p-2 border border-red-500 text-red-600 hover:bg-red-50 rounded-md transition text-sm disabled:opacity-50"
+                >
+                  Select moved on this page
                 </button>
               )}
               {users.length > 0 && !allCurrentSelected && (
@@ -866,6 +943,15 @@ export default function ExistSathyaUsersComponent() {
                 title="Skip if Exist ID already moved or mobile already exists. Email-only conflict still moves (email left empty)."
               >
                 Bulk move unmoved (mobile + Exist ID)
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteAllMoved}
+                disabled={isBulkDeleting || isBulkMoving || movedCount === 0}
+                className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-md transition text-sm disabled:opacity-50"
+                title="Deletes only moved exist rows from ecom_exist_sathya_users. Live Users stay."
+              >
+                {isBulkDeleting ? "Deleting moved..." : `Delete all moved (${movedCount})`}
               </button>
               <div className="inline-flex items-center gap-1 text-sm">
                 <span className="text-gray-700">Move pages</span>
@@ -976,8 +1062,9 @@ export default function ExistSathyaUsersComponent() {
                           </button>
                           <button
                             onClick={() => handleDelete(user._id)}
-                            className="w-7 h-7 bg-pink-100 text-pink-600 rounded-full inline-flex items-center justify-center"
-                            title="Delete"
+                            disabled={isBulkDeleting || isBulkMoving}
+                            className="w-7 h-7 bg-pink-100 text-pink-600 rounded-full inline-flex items-center justify-center disabled:opacity-50"
+                            title="Delete this exist user from collection"
                           >
                             <Icon icon="mingcute:delete-2-line" />
                           </button>
