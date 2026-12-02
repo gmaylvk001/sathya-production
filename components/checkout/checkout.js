@@ -2834,8 +2834,8 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              {/* Mobile-only quick payment CTA under address */}
-              <div className="lg:hidden mt-4">
+              {/* Quick payment CTA under address (hidden on mobile where sticky CTA is active) */}
+              <div className="hidden md:block lg:hidden mt-4">
                 <button
                   type="button"
                   onClick={handleSubmit}
@@ -3449,8 +3449,18 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* CTA button */}
-              <div className="px-5 pb-5">
+              {/* CTA button (hidden on mobile <768px where bottom sticky CTA is active) */}
+              <div
+                className={
+                  deliveryValidation.loading ||
+                  deliveryValidation.unavailableItems.length > 0 ||
+                  deliveryValidation.failed ||
+                  uniletDeliveryBlocked ||
+                  isPincodeUndeliverable
+                    ? "px-5 pb-4 md:pb-5"
+                    : "hidden md:block px-5 pb-5"
+                }
+              >
                 {deliveryValidation.loading && (
                   <p className="mb-2 text-xs text-gray-500 leading-relaxed">
                     Checking delivery availability for your selected location.
@@ -3482,7 +3492,7 @@ export default function CheckoutPage() {
                 <button
                   onClick={handleSubmit}
                   disabled={isSubmitting || loading || cartItems.length === 0 || hasPincodeMismatch || checkoutOrderBlocked || uniletDeliveryBlocked || isPincodeUndeliverable}
-                  className={`w-full h-12 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all
+                  className={`hidden md:flex w-full h-12 rounded-xl text-sm font-semibold items-center justify-center gap-2 transition-all
                     ${isSubmitting || loading || cartItems.length === 0 || hasPincodeMismatch || checkoutOrderBlocked || uniletDeliveryBlocked || isPincodeUndeliverable
                       ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                       : 'bg-red-600 text-white hover:bg-red-700 active:scale-[0.98]'}`}
@@ -3559,7 +3569,7 @@ export default function CheckoutPage() {
 
       {/* Mobile sticky CTA */}
       <div
-        className={`lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 pt-3 z-40 transition-transform duration-200 ${
+        className={`md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 pt-3 z-40 transition-transform duration-200 ${
           isKeyboardOpen ? 'translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
         }`}
         style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom, 12px))' }}
@@ -3585,9 +3595,9 @@ export default function CheckoutPage() {
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isSubmitting || loading || cartItems.length === 0 || checkoutOrderBlocked || hasPincodeMismatch || uniletDeliveryBlocked}
+            disabled={isSubmitting || loading || cartItems.length === 0 || checkoutOrderBlocked || hasPincodeMismatch || uniletDeliveryBlocked || isPincodeUndeliverable}
             className={`flex-1 max-w-[240px] h-11 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer ${
-              isSubmitting || loading || cartItems.length === 0 || checkoutOrderBlocked || hasPincodeMismatch || uniletDeliveryBlocked
+              isSubmitting || loading || cartItems.length === 0 || checkoutOrderBlocked || hasPincodeMismatch || uniletDeliveryBlocked || isPincodeUndeliverable
                 ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none'
                 : 'bg-[#d72828] text-white hover:bg-red-700 shadow-red-500/25'
             }`}
