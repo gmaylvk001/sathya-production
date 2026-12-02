@@ -2816,8 +2816,13 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
                 <HeaderOfferTimer timer={effectiveOfferTimer} isMobile={true} mobileForceDesktopStyle={true} />
               </div>
             )}
-            <div className="header-search" role="search">
+            <div className="header-search header-search--mobile" role="search">
               <div className="header-search-select-wrap">
+                <span className="header-search-select-label" aria-hidden="true">
+                  {selectedCategory && selectedCategory !== "All Category" && selectedCategory !== "All Categories"
+                    ? selectedCategory
+                    : "All"}
+                </span>
                 <select
                   value={selectedCategory}
                   onChange={(e) => {
@@ -2827,8 +2832,9 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
                       fetchSuggestions(searchQuery, newCat, 1, false);
                     }
                   }}
-                  className="header-search-select"
+                  className="header-search-select header-search-select-overlay"
                   aria-label="Category"
+                  title={selectedCategory}
                 >
                   <option value="All Category">All</option>
                   {categories.map((cat) => (
@@ -2845,7 +2851,7 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={handleKeyPress}
                   placeholder=" "
-                  className="header-search-input"
+                  className={`header-search-input ${searchQuery.trim() !== "" ? "pr-7" : ""}`}
                   aria-label="Search products, brands and categories"
                   ref={mobileSearchInputRef}
                   onFocus={() => {
@@ -2861,7 +2867,7 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
                   }}
                 />
                 {searchQuery.trim() === "" && (
-                  <div className="absolute left-3 right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[11px] pointer-events-none z-10 overflow-hidden whitespace-nowrap">
+                  <div className="absolute left-2.5 right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[11px] pointer-events-none z-10 overflow-hidden whitespace-nowrap">
                     <span className="text-gray-400 shrink-0">
                       {effectiveHeaderConfig?.main?.search_placeholder || "Search for"}
                     </span>
