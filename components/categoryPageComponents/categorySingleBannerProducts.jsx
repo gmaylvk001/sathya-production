@@ -311,9 +311,9 @@ export default function CategorySingleBannerProducts({
       <div className="w-full px-4 sm:px-6">
         <BannerLink
           href={bannerHref}
-          className="block w-full overflow-hidden rounded-sm"
+          className="block w-full max-w-full overflow-hidden rounded-sm"
         >
-          <picture>
+          <picture className="block w-full">
             {bannerMobile && bannerMobile !== bannerDesktop ? (
               <source media="(max-width: 767px)" srcSet={bannerMobile} />
             ) : null}
@@ -323,7 +323,7 @@ export default function CategorySingleBannerProducts({
               alt={name || ""}
               loading="lazy"
               decoding="async"
-              className="w-full h-auto object-cover aspect-[16/5] sm:aspect-[16/4]"
+              className="block w-full h-auto max-w-full object-contain md:aspect-[16/4] md:object-cover md:object-center"
             />
           </picture>
         </BannerLink>

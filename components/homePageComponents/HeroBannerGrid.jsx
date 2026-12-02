@@ -35,6 +35,7 @@ function SlotLink({ href, className = "", ariaLabel, children }) {
 function BannerPicture({ desktopImage, mobileImage, alt = "Hero banner", priority = false }) {
   const desktopSrc = desktopImage || mobileImage;
   if (!desktopSrc) return null;
+  const imgPositionClass = mobileImage ? "object-center" : "object-left md:object-center";
 
   return (
     <picture className="block w-full h-full">
@@ -44,7 +45,7 @@ function BannerPicture({ desktopImage, mobileImage, alt = "Hero banner", priorit
         src={desktopSrc}
         alt={alt}
         loading={priority ? "eager" : "lazy"}
-        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+        className={`w-full h-full object-cover ${imgPositionClass} transition-transform duration-300 group-hover:scale-[1.02]`}
         draggable={false}
       />
     </picture>

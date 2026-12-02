@@ -133,9 +133,12 @@ export default function CategoryTopBanner({
       return <HeroBannerGrid config={heroConfig} embedded />;
     }
 
+    const hasMobileImg = Boolean(current.mobileImage);
     const imgClass = hasGridSlides
-      ? "w-full h-auto max-h-[420px] lg:h-full object-cover object-center"
-      : "w-full h-auto object-cover max-h-[420px]";
+      ? `w-full h-auto max-h-[420px] lg:h-full object-cover ${hasMobileImg ? "object-center" : "object-left md:object-center"}`
+      : hasMobileImg
+        ? "block w-full h-auto md:object-cover md:max-h-[420px]"
+        : "block w-full min-h-[160px] sm:min-h-[210px] md:min-h-0 h-auto object-cover object-left md:object-center md:max-h-[420px]";
 
     const pictureEl = (
       <picture className={hasGridSlides ? "block w-full lg:h-full" : "block w-full"}>
@@ -158,8 +161,8 @@ export default function CategoryTopBanner({
   };
 
   const stageClass = hasGridSlides
-    ? "relative w-full overflow-hidden rounded-lg mb-5 sm:mb-6 min-h-[150px] sm:min-h-[260px] md:min-h-[320px] lg:h-[360px] xl:h-[395px] 2xl:h-[420px] bg-white"
-    : "relative w-full overflow-hidden rounded-lg mb-5 sm:mb-6 min-h-[150px] sm:min-h-[260px] md:min-h-[320px] bg-gray-50";
+    ? "relative w-full max-w-full overflow-hidden rounded-lg mb-5 sm:mb-6 min-h-[150px] sm:min-h-[260px] md:min-h-[320px] lg:h-[360px] xl:h-[395px] 2xl:h-[420px] bg-white"
+    : "relative w-full max-w-full overflow-hidden rounded-lg mb-5 sm:mb-6 min-h-[160px] sm:min-h-[210px] md:min-h-[320px] bg-gray-50";
 
   return (
     <div
