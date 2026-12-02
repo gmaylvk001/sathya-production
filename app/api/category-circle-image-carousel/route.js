@@ -61,6 +61,11 @@ export async function POST(req) {
     const instanceId = formData.get("instanceId");
     const pageId = formData.get("pageId");
     const name = String(formData.get("name") || "").trim();
+    const kicker = String(formData.get("kicker") || "").trim();
+    const cardShape = String(formData.get("cardShape") || "rounded-card").trim();
+    const cardBgColor = String(formData.get("cardBgColor") || "#f3f4f6").trim();
+    const shape = String(formData.get("shape") || "rounded-rect").trim();
+    const bgColor = String(formData.get("bgColor") || "#ffffff").trim();
     const status = formData.get("status") || "active";
 
     if (!instanceId || !pageId) {
@@ -92,9 +97,15 @@ export async function POST(req) {
       }
       if (!image) continue;
       const slugVal = String(item.slug || item.url || "").trim();
+      const titleVal = String(item.title || item.imageName || "").trim();
       items.push({
         image,
-        imageName: String(item.imageName || "").trim(),
+        imageName: titleVal,
+        title: titleVal,
+        subtitle: String(item.subtitle || "").trim(),
+        badgeText: String(item.badgeText || "").trim(),
+        badgeColor: String(item.badgeColor || "red").trim(),
+        bgColor: String(item.bgColor || "").trim(),
         slug: slugVal,
         url: slugVal,
         isActive: item.isActive !== false,
@@ -105,6 +116,11 @@ export async function POST(req) {
     let doc = await CategoryCircleImageCarousel.findOne({ instanceId });
     const payload = {
       name,
+      kicker,
+      cardShape,
+      cardBgColor,
+      shape,
+      bgColor,
       status,
       items,
       categoryId: page.categoryId,

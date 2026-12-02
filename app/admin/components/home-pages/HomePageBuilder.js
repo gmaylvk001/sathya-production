@@ -454,7 +454,7 @@ export default function HomePageBuilder() {
       },
       [COMPONENT_TYPES.CIRCLE_IMAGE_CAROUSEL]: {
         Form: CircleImageCarouselConfigForm,
-        label: "Category Cards Carousel",
+        label: "Category Cards & Super Matrix",
         extra: { apiBase: "/api/home-circle-image-carousel" },
       },
       [COMPONENT_TYPES.SUPER_CATEGORIES]: {

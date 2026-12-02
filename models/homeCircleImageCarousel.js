@@ -4,6 +4,11 @@ const CircleImageItemSchema = new mongoose.Schema(
   {
     image: { type: String, default: "" },
     imageName: { type: String, default: "" },
+    title: { type: String, default: "" },
+    subtitle: { type: String, default: "" },
+    badgeText: { type: String, default: "" },
+    badgeColor: { type: String, default: "red" },
+    bgColor: { type: String, default: "" },
     slug: { type: String, default: "" },
     url: { type: String, default: "" },
     isActive: { type: Boolean, default: true },
@@ -13,8 +18,7 @@ const CircleImageItemSchema = new mongoose.Schema(
 );
 
 /**
- * Circle Image Carousel for Home Page — displays radius 100 circular images
- * with image name underneath, custom slug/URL, and section title in red.
+ * Combined Category Cards Carousel & Super Categories Matrix for Home Page.
  */
 const HomeCircleImageCarouselSchema = new mongoose.Schema(
   {
@@ -24,8 +28,13 @@ const HomeCircleImageCarouselSchema = new mongoose.Schema(
       required: true,
     },
     instanceId: { type: String, required: true, unique: true },
-    /** Displayed at top center in red on storefront */
+    /** Displayed at top center on storefront */
     name: { type: String, default: "" },
+    kicker: { type: String, default: "" },
+    cardShape: { type: String, default: "rounded-card" },
+    cardBgColor: { type: String, default: "#f3f4f6" },
+    shape: { type: String, default: "rounded-rect" },
+    bgColor: { type: String, default: "#ffffff" },
     items: { type: [CircleImageItemSchema], default: [] },
     status: {
       type: String,

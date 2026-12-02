@@ -3,16 +3,27 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@iconify/react";
 import {
-  CATEGORY_PAGE_IMAGE_ACCEPT,
-  CATEGORY_PAGE_IMAGE_ACCEPT_HINT,
-  consumeAllowedCategoryPageImage,
-} from "@/lib/categoryPageComponents/registry";
+  OUTER_CARD_SHAPES,
+  CARD_SHAPES,
+  BG_COLOR_PRESETS,
+  BADGE_COLOR_OPTIONS,
+  PNG_IMAGE_ACCEPT,
+  PNG_IMAGE_ACCEPT_HINT,
+  consumePngImage,
+  getOuterCardShapeConfig,
+  getCardShapeConfig,
+  getBadgeClasses,
+} from "@/lib/categoryCardShapes";
 
 const emptyItem = () => ({
   image: "",
   imageFile: null,
   imagePreview: "",
   imageName: "",
+  subtitle: "",
+  badgeText: "",
+  badgeColor: "red",
+  bgColor: "",
   slug: "",
   isActive: true,
 });
@@ -31,6 +42,11 @@ export default function CircleImageCarouselConfigForm({
 }) {
   const isListMode = !instanceId;
   const [name, setName] = useState("");
+  const [kicker, setKicker] = useState("");
+  const [cardShape, setCardShape] = useState("rounded-card");
+  const [cardBgColor, setCardBgColor] = useState("#f3f4f6");
+  const [shape, setShape] = useState("rounded-rect");
+  const [bgColor, setBgColor] = useState("#ffffff");
   const [status, setStatus] = useState("active");
   const [items, setItems] = useState([emptyItem()]);
   const [loading, setLoading] = useState(!isListMode);
@@ -76,22 +92,36 @@ export default function CircleImageCarouselConfigForm({
         const data = await res.json();
         if (data.success && data.data) {
           setName(data.data.name || "");
+          setKicker(data.data.kicker || "");
+          setCardShape(data.data.cardShape || "rounded-card");
+          setCardBgColor(data.data.cardBgColor || "#f3f4f6");
+          setShape(data.data.shape || "rounded-rect");
+          setBgColor(data.data.bgColor || "#ffffff");
           setStatus(data.data.status || "active");
           const rows = data.data.items || [];
           setItems(
             rows.length
               ? rows.map((it) => ({
-                image: it.image || "",
-                imageFile: null,
-                imagePreview: it.image || "",
-                imageName: it.imageName || "",
-                slug: it.slug || it.url || "",
-                isActive: it.isActive !== false,
-              }))
+                  image: it.image || "",
+                  imageFile: null,
+                  imagePreview: it.image || "",
+                  imageName: it.title || it.imageName || "",
+                  subtitle: it.subtitle || "",
+                  badgeText: it.badgeText || "",
+                  badgeColor: it.badgeColor || "red",
+                  bgColor: it.bgColor || "",
+                  slug: it.slug || it.url || "",
+                  isActive: it.isActive !== false,
+                }))
               : [emptyItem()]
           );
         } else {
           setName("");
+          setKicker("");
+          setCardShape("rounded-card");
+          setCardBgColor("#f3f4f6");
+          setShape("rounded-rect");
+          setBgColor("#ffffff");
           setItems([emptyItem()]);
           setStatus("active");
         }
@@ -115,13 +145,13 @@ export default function CircleImageCarouselConfigForm({
     setError("");
     if (!name.trim()) {
       setError(
-        "Component Section Name is required (displayed on the storefront heading)."
+        "Section Title is required (displayed as the main heading on the storefront)."
       );
       return;
     }
     for (let i = 0; i < items.length; i++) {
       if (!items[i].imageFile && !items[i].image) {
-        setError(`Card #${i + 1}: Image is required.`);
+        setError(`Card #${i + 1}: Image (PNG, WebP, or AVIF) is required.`);
         return;
       }
       if (!items[i].imageName.trim()) {
@@ -136,6 +166,11 @@ export default function CircleImageCarouselConfigForm({
       fd.append("instanceId", instanceId);
       fd.append("pageId", pageId);
       fd.append("name", name.trim());
+      fd.append("kicker", kicker.trim());
+      fd.append("cardShape", cardShape);
+      fd.append("cardBgColor", cardBgColor || "#f3f4f6");
+      fd.append("shape", shape);
+      fd.append("bgColor", bgColor || "#ffffff");
       fd.append("status", status);
       fd.append(
         "itemsMeta",
@@ -143,6 +178,11 @@ export default function CircleImageCarouselConfigForm({
           items.map((it, i) => ({
             image: it.image || "",
             imageName: it.imageName.trim(),
+            title: it.imageName.trim(),
+            subtitle: it.subtitle.trim(),
+            badgeText: it.badgeText.trim(),
+            badgeColor: it.badgeColor || "red",
+            bgColor: it.bgColor.trim(),
             slug: it.slug.trim(),
             url: it.slug.trim(),
             isActive: it.isActive !== false,
@@ -168,10 +208,13 @@ export default function CircleImageCarouselConfigForm({
     }
   };
 
-  const displayTitle = (setLabel || "Category Cards Carousel").replace(
-    /Circle Image Carousel/gi,
-    "Category Cards Carousel"
+  const displayTitle = (setLabel || "Category Cards & Super Matrix").replace(
+    /Circle Image Carousel|Category Cards Carousel/gi,
+    "Category Cards & Super Matrix"
   );
+
+  const selectedOuterCfg = getOuterCardShapeConfig(cardShape);
+  const selectedShapeCfg = getCardShapeConfig(shape);
 
   if (isListMode) {
     return (
@@ -180,10 +223,10 @@ export default function CircleImageCarouselConfigForm({
           <div>
             <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
               <Icon icon="mdi:view-carousel-outline" className="text-[#ED1C24] text-xl" />
-              Category Cards Carousel
+              Category Cards &amp; Super Matrix
             </h2>
             <p className="text-sm text-gray-500 mt-1">
-              Tall category cards carousel (Best Price In the Market) with dynamic starting prices, brands, and arrow link.
+              Combined Category Cards &amp; Super Categories Matrix: choose card shape, background color, PNG category images, optional offer badges &amp; subtitles.
             </p>
           </div>
           <button
@@ -209,40 +252,41 @@ export default function CircleImageCarouselConfigForm({
                 icon="mdi:view-carousel-outline"
                 className="mx-auto text-4xl text-gray-400 mb-2"
               />
-              <p className="text-gray-500 font-medium">No category card carousel sets added yet.</p>
+              <p className="text-gray-500 font-medium">No category card sets added yet.</p>
               <p className="text-xs text-gray-400 mt-1">
-                Click &quot;Add New Set&quot; above to create your first category cards carousel.
+                Click &quot;Add New Set&quot; above to create your first category cards section.
               </p>
             </div>
           ) : (
             existingSets.map((s, idx) => (
               <div
                 key={s.instanceId}
-                className="flex items-center justify-between p-4 rounded-xl border border-gray-200 hover:border-gray-300 bg-white transition shadow-sm"
+                className="flex items-center justify-between p-4 rounded-xl border hover:border-[#ED1C24]/40 hover:bg-red-50/10 transition group"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-10 w-10 rounded-xl bg-red-50 flex items-center justify-center text-[#ED1C24] font-bold text-sm shrink-0">
-                    #{idx + 1}
-                  </div>
-                  <div className="truncate">
-                    <h3 className="font-semibold text-gray-900 truncate">
-                      {(s.title || s.label || `Category Cards Set #${idx + 1}`).replace(
-                        /Circle (Image )?Carousel/gi,
-                        "Category Cards Carousel"
-                      )}
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Component Name: <span className="text-[#ED1C24] font-medium">{s.title || "Untitled"}</span>
+                <div className="flex items-center gap-3">
+                  <span className="w-7 h-7 rounded-full bg-gray-100 text-gray-600 text-xs font-bold flex items-center justify-center">
+                    {idx + 1}
+                  </span>
+                  <div>
+                    <h4 className="font-semibold text-gray-900">
+                      {s.title ||
+                        (s.label || "Category Cards & Super Matrix").replace(
+                          /Circle Image Carousel|Category Cards Carousel/gi,
+                          "Category Cards & Super Matrix"
+                        )}
+                    </h4>
+                    <p className="text-xs text-gray-400 font-mono">
+                      ID: {s.instanceId}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => onEditSet(s.instanceId)}
-                    className="px-3 py-1.5 text-xs font-semibold text-[#ED1C24] hover:bg-red-50 rounded-lg transition border border-red-200"
+                    onClick={() => onEditSet?.(s.instanceId)}
+                    className="px-3 py-1.5 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
                   >
-                    Edit
+                    Configure Cards
                   </button>
                   <button
                     type="button"
@@ -291,7 +335,7 @@ export default function CircleImageCarouselConfigForm({
               {displayTitle}
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Tall category cards carousel (Best Price In the Market) with category name, dynamic starting prices, and brands.
+              Select a card shape, choose background color, and upload PNG category images with optional offer badges &amp; subtitles.
             </p>
           </div>
         </div>
@@ -331,11 +375,11 @@ export default function CircleImageCarouselConfigForm({
         </div>
       )}
 
-      {/* Component Title & Status */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6 p-4 bg-gray-50 rounded-xl border">
+      {/* Section Title, Kicker & Status */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6 p-4 bg-gray-50 rounded-xl border">
         <div className="md:col-span-2">
           <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
-            Component Section Name <span className="text-red-500">*</span>
+            Section Heading <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
@@ -345,9 +389,19 @@ export default function CircleImageCarouselConfigForm({
             className="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm focus:border-[#BC2121] focus:outline-none"
             required
           />
-          <p className="text-[11px] text-[#BC2121] mt-1 font-medium">
-            ★ This name will be displayed as the main heading on the storefront (e.g. &ldquo;Best Price In the Market. Shop by category.&rdquo;).
-          </p>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
+            Kicker / Eyebrow (Optional)
+          </label>
+          <input
+            type="text"
+            value={kicker}
+            onChange={(e) => setKicker(e.target.value)}
+            placeholder="e.g. DEPARTMENT MATRIX"
+            className="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm focus:border-[#BC2121] focus:outline-none"
+          />
         </div>
 
         <div>
@@ -365,15 +419,171 @@ export default function CircleImageCarouselConfigForm({
         </div>
       </div>
 
-      {/* Items Section */}
+      {/* Step 1, 2 & 3: Outer Card Shape, Inner Image Shape & Background Color */}
+      <div className="mt-5 p-4 bg-gray-50 rounded-xl border space-y-5">
+        {/* 1. Outer Card Shape & Card BG */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-4 border-b border-gray-200">
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+              1. Select Outer Card Shape
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {OUTER_CARD_SHAPES.map((cs) => {
+                const isSelected = cardShape === cs.id;
+                return (
+                  <button
+                    key={cs.id}
+                    type="button"
+                    onClick={() => setCardShape(cs.id)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition ${
+                      isSelected
+                        ? "border-[#ED1C24] bg-red-50 text-[#ED1C24] ring-1 ring-[#ED1C24]/30"
+                        : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                    }`}
+                  >
+                    {cs.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {!selectedOuterCfg.noCard && (
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+                Outer Card Background Color
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border border-gray-300 bg-white cursor-pointer">
+                  <input
+                    type="color"
+                    value={cardBgColor || "#f3f4f6"}
+                    onChange={(e) => setCardBgColor(e.target.value)}
+                    className="w-5 h-5 rounded border-0 cursor-pointer p-0 bg-transparent"
+                  />
+                  <span className="text-xs font-mono text-gray-700 uppercase">
+                    {cardBgColor || "#f3f4f6"}
+                  </span>
+                </label>
+                {["#f3f4f6", "#ffffff", "#fbf8f3", "#fef2f2", "#eff6ff", "#ecfdf5"].map(
+                  (preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setCardBgColor(preset)}
+                      className={`w-6 h-6 rounded-full border-2 transition ${
+                        cardBgColor.toLowerCase() === preset.toLowerCase()
+                          ? "border-[#ED1C24] scale-110"
+                          : "border-gray-300 hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: preset }}
+                      title={preset}
+                    />
+                  )
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 2. Inner Image Shape Selector */}
+        <div>
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2.5">
+            2. Select Image Shape
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+            {CARD_SHAPES.map((s) => {
+              const isSelected = shape === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setShape(s.id)}
+                  className={`flex flex-col items-center justify-center gap-2 p-2.5 rounded-xl border text-center transition ${
+                    isSelected
+                      ? "border-[#ED1C24] bg-red-50/70 ring-2 ring-[#ED1C24]/20"
+                      : "border-gray-200 bg-white hover:border-gray-300"
+                  }`}
+                >
+                  <div className="w-10 h-10 flex items-center justify-center">
+                    <div
+                      className={`w-9 ${s.containerClass} border-2 ${
+                        isSelected ? "border-[#ED1C24]" : "border-gray-300"
+                      }`}
+                      style={{
+                        backgroundColor: bgColor || "#ffffff",
+                        clipPath: s.clipPath,
+                      }}
+                    />
+                  </div>
+                  <span
+                    className={`text-[11px] font-semibold leading-tight ${
+                      isSelected ? "text-[#ED1C24]" : "text-gray-700"
+                    }`}
+                  >
+                    {s.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 3. Inner Image Background Color Selector */}
+        <div>
+          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
+            3. Select Image Background Color
+          </label>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-300 bg-white cursor-pointer">
+              <input
+                type="color"
+                value={bgColor || "#ffffff"}
+                onChange={(e) => setBgColor(e.target.value)}
+                className="w-6 h-6 rounded border-0 cursor-pointer p-0 bg-transparent"
+              />
+              <span className="text-xs font-mono text-gray-700 uppercase">
+                {bgColor || "#ffffff"}
+              </span>
+            </label>
+
+            <input
+              type="text"
+              value={bgColor}
+              onChange={(e) => setBgColor(e.target.value)}
+              placeholder="#ffffff"
+              className="w-28 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-mono focus:border-[#BC2121] focus:outline-none"
+            />
+
+            <div className="flex flex-wrap items-center gap-1.5 ml-1">
+              {BG_COLOR_PRESETS.map((preset) => (
+                <button
+                  key={preset.value}
+                  type="button"
+                  title={`${preset.label} (${preset.value})`}
+                  onClick={() => setBgColor(preset.value)}
+                  className={`w-7 h-7 rounded-full border-2 transition ${
+                    bgColor.toLowerCase() === preset.value.toLowerCase()
+                      ? "border-[#ED1C24] scale-110 shadow-xs"
+                      : "border-gray-300 hover:scale-105"
+                  }`}
+                  style={{ backgroundColor: preset.value }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Step 3: PNG Image Cards */}
       <div className="mt-8">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider">
-              Category Cards ({items.length})
+              3. Category Cards ({items.length}) — PNG, WebP, or AVIF Only
             </h3>
             <p className="text-xs text-gray-500">
-              Each category is displayed as a tall card (236×340px) with automatic starting price, brands, and arrow link.
+              Upload PNG, WebP, or AVIF category images. Each card uses the selected shape &amp; background color (optional per-card override available).
             </p>
           </div>
           <button
@@ -387,182 +597,281 @@ export default function CircleImageCarouselConfigForm({
         </div>
 
         <div className="space-y-4">
-          {items.map((item, idx) => (
-            <div
-              key={idx}
-              className="p-4 rounded-xl border border-gray-200 bg-white hover:border-gray-300 transition shadow-sm flex flex-col md:flex-row items-start md:items-center gap-4"
-            >
-              {/* Order number */}
-              <div className="text-xs font-bold text-gray-400 shrink-0 w-6 text-center">
-                #{idx + 1}
-              </div>
+          {items.map((item, idx) => {
+            const cardBg = item.bgColor || bgColor || "#ffffff";
+            return (
+              <div
+                key={idx}
+                className="p-4 rounded-xl border border-gray-200 bg-white hover:border-gray-300 transition shadow-sm space-y-3"
+              >
+                {/* Card Item Header Bar */}
+                <div className="flex items-center justify-between pb-2.5 border-b border-gray-100">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500">
+                    <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700">
+                      Card #{idx + 1}
+                    </span>
+                  </span>
 
-              {/* Card Preview / Upload */}
-              <div className="flex flex-col items-center gap-2 shrink-0">
-                <div
-                  className="w-20 h-28 rounded-2xl overflow-hidden border border-amber-200/80 shadow-xs flex items-center justify-center relative group bg-gradient-to-b from-[#fbf8f3] via-[#f5ede1] to-[#e8d7c0]"
-                >
-                  {item.imagePreview || item.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={item.imagePreview || item.image}
-                      alt={item.imageName || `Card ${idx + 1}`}
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  ) : (
-                    <Icon icon="mdi:image-plus" className="text-2xl text-amber-700/40" />
-                  )}
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 mr-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={item.isActive}
+                        onChange={(e) => updateItem(idx, { isActive: e.target.checked })}
+                        className="rounded text-[#BC2121] focus:ring-[#BC2121]"
+                      />
+                      Active
+                    </label>
 
-                  {/* Top-right action arrow pill preview */}
-                  <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-white/90 shadow-xs flex items-center justify-center text-gray-700 pointer-events-none">
-                    <Icon icon="mdi:arrow-top-right" className="text-[10px]" />
-                  </div>
-
-                  {/* Bottom dark gradient overlay with category name preview */}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-1 pt-3 pointer-events-none">
-                    <p className="text-white text-[9px] font-semibold truncate leading-tight px-0.5 text-center">
-                      {item.imageName || `Card #${idx + 1}`}
-                    </p>
-                  </div>
-
-                  {/* Hover upload overlay */}
-                  <label className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer text-white text-[10px] font-medium z-10">
-                    <Icon icon="mdi:camera" className="text-base mb-0.5" />
-                    Change
-                    <input
-                      type="file"
-                      accept={CATEGORY_PAGE_IMAGE_ACCEPT}
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const { file: validFile, error: err } =
-                          consumeAllowedCategoryPageImage(file, e.target);
-                        if (err || !validFile) return;
-                        const preview = URL.createObjectURL(validFile);
-                        updateItem(idx, {
-                          imageFile: validFile,
-                          imagePreview: preview,
-                        });
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => {
+                        const newItems = [...items];
+                        const [temp] = newItems.splice(idx, 1);
+                        newItems.splice(idx - 1, 0, temp);
+                        setItems(newItems);
                       }}
-                    />
-                  </label>
-                </div>
-                <label className="text-[11px] text-[#BC2121] font-medium hover:underline cursor-pointer">
-                  {item.imagePreview || item.image ? "Change Image" : "Upload Image"}
-                  <input
-                    type="file"
-                    accept={CATEGORY_PAGE_IMAGE_ACCEPT}
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const { file: validFile, error: err } =
-                        consumeAllowedCategoryPageImage(file, e.target);
-                      if (err || !validFile) return;
-                      const preview = URL.createObjectURL(validFile);
-                      updateItem(idx, {
-                        imageFile: validFile,
-                        imagePreview: preview,
-                      });
-                    }}
-                  />
-                </label>
-              </div>
+                      className="p-1.5 text-gray-400 hover:text-gray-700 disabled:opacity-20 transition rounded"
+                      title="Move Up"
+                    >
+                      <Icon icon="mdi:arrow-up" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === items.length - 1}
+                      onClick={() => {
+                        const newItems = [...items];
+                        const [temp] = newItems.splice(idx, 1);
+                        newItems.splice(idx + 1, 0, temp);
+                        setItems(newItems);
+                      }}
+                      className="p-1.5 text-gray-400 hover:text-gray-700 disabled:opacity-20 transition rounded"
+                      title="Move Down"
+                    >
+                      <Icon icon="mdi:arrow-down" />
+                    </button>
 
-              {/* Category Name & Slug Fields */}
-              <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
-                    Category Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={item.imageName}
-                    onChange={(e) => updateItem(idx, { imageName: e.target.value })}
-                    placeholder="e.g. Air Conditioner"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-[#BC2121] focus:outline-none"
-                    required
-                  />
-                  <p className="text-[10px] text-gray-500 mt-0.5 font-medium">
-                    Displayed in bold white text on the category card overlay.
-                  </p>
+                    <button
+                      type="button"
+                      disabled={items.length === 1}
+                      onClick={() => {
+                        if (items.length > 1) {
+                          setItems((prev) => prev.filter((_, i) => i !== idx));
+                        }
+                      }}
+                      className="p-1.5 text-red-500 hover:bg-red-50 rounded transition disabled:opacity-20 ml-1"
+                      title="Remove Card"
+                    >
+                      <Icon icon="mdi:trash-can-outline" />
+                    </button>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
-                    Slug / Link URL
-                  </label>
-                  <input
-                    type="text"
-                    value={item.slug}
-                    onChange={(e) => updateItem(idx, { slug: e.target.value })}
-                    placeholder="e.g. air-conditioner or /category/air-conditioner"
-                    className="w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-[#BC2121] focus:outline-none"
-                  />
-                  <p className="text-[10px] text-gray-400 mt-0.5">
-                    URL or slug to navigate when the category card is clicked.
-                  </p>
+                {/* Card Body: Preview + Aligned 3-Column Fields */}
+                <div className="flex flex-col md:flex-row items-start gap-5">
+                  {/* Live Outer Card -> Inner Shape -> PNG Preview */}
+                  <div className="flex flex-col items-center gap-2 shrink-0 self-center md:self-start">
+                    <div
+                      className={`w-36 p-2.5 flex flex-col items-center text-center border border-gray-200/80 ${selectedOuterCfg.className}`}
+                      style={{
+                        backgroundColor: selectedOuterCfg.noCard
+                          ? "transparent"
+                          : cardBgColor || "#f3f4f6",
+                      }}
+                    >
+                      <div
+                        className={`w-full ${selectedShapeCfg.containerClass} overflow-hidden border border-gray-200/80 shadow-2xs flex items-center justify-center relative group p-2 mb-2`}
+                        style={{
+                          backgroundColor: cardBg,
+                          clipPath: selectedShapeCfg.clipPath,
+                        }}
+                      >
+                        {item.imagePreview || item.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.imagePreview || item.image}
+                            alt={item.imageName || `Card ${idx + 1}`}
+                            className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <Icon icon="mdi:image-plus" className="text-2xl text-gray-400" />
+                        )}
+
+                        <label className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition cursor-pointer text-white text-[10px] font-medium z-10">
+                          <Icon icon="mdi:camera" className="text-base mb-0.5" />
+                          PNG/WebP/AVIF
+                          <input
+                            type="file"
+                            accept={PNG_IMAGE_ACCEPT}
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const { file: validFile, error: err } = consumePngImage(
+                                file,
+                                e.target
+                              );
+                              if (err || !validFile) return;
+                              const preview = URL.createObjectURL(validFile);
+                              updateItem(idx, {
+                                imageFile: validFile,
+                                imagePreview: preview,
+                              });
+                            }}
+                          />
+                        </label>
+                      </div>
+
+                      {item.badgeText && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[9px] font-bold mb-1 ${getBadgeClasses(
+                            item.badgeColor
+                          )}`}
+                        >
+                          {item.badgeText}
+                        </span>
+                      )}
+                      <span className="text-[11px] font-bold text-gray-900 line-clamp-1">
+                        {item.imageName || `Card #${idx + 1}`}
+                      </span>
+                      {item.subtitle && (
+                        <span className="text-[9px] text-gray-500 line-clamp-1">
+                          {item.subtitle}
+                        </span>
+                      )}
+                    </div>
+                    <label className="text-[11px] text-[#BC2121] font-medium hover:underline cursor-pointer">
+                      {item.imagePreview || item.image ? "Change Image" : "Upload Image"}
+                      <input
+                        type="file"
+                        accept={PNG_IMAGE_ACCEPT}
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const { file: validFile, error: err } = consumePngImage(
+                            file,
+                            e.target
+                          );
+                          if (err || !validFile) return;
+                          const preview = URL.createObjectURL(validFile);
+                          updateItem(idx, {
+                            imageFile: validFile,
+                            imagePreview: preview,
+                          });
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {/* Card Fields */}
+                  <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3 w-full items-start">
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        Category Name <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={item.imageName}
+                        onChange={(e) => updateItem(idx, { imageName: e.target.value })}
+                        placeholder="e.g. Air Conditioner"
+                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm focus:border-[#BC2121] focus:outline-none"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        Slug / Link URL
+                      </label>
+                      <input
+                        type="text"
+                        value={item.slug}
+                        onChange={(e) => updateItem(idx, { slug: e.target.value })}
+                        placeholder="e.g. /category/air-conditioner"
+                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm focus:border-[#BC2121] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        Subtitle (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={item.subtitle}
+                        onChange={(e) => updateItem(idx, { subtitle: e.target.value })}
+                        placeholder="e.g. Split & Inverter ACs"
+                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm focus:border-[#BC2121] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        Offer Badge Text (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={item.badgeText}
+                        onChange={(e) => updateItem(idx, { badgeText: e.target.value })}
+                        placeholder="e.g. Up to 45% Off"
+                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm focus:border-[#BC2121] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        Badge Color
+                      </label>
+                      <select
+                        value={item.badgeColor}
+                        onChange={(e) => updateItem(idx, { badgeColor: e.target.value })}
+                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:border-[#BC2121] focus:outline-none"
+                      >
+                        {BADGE_COLOR_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        Image BG Override (Optional)
+                      </label>
+                      <div className="flex items-center gap-1.5 h-9">
+                        <input
+                          type="color"
+                          value={item.bgColor || bgColor || "#ffffff"}
+                          onChange={(e) => updateItem(idx, { bgColor: e.target.value })}
+                          className="w-9 h-9 rounded-lg border border-gray-300 cursor-pointer p-0.5 bg-white shrink-0"
+                        />
+                        <input
+                          type="text"
+                          value={item.bgColor}
+                          onChange={(e) => updateItem(idx, { bgColor: e.target.value })}
+                          placeholder="Default"
+                          className="w-full h-9 rounded-lg border border-gray-300 px-2.5 text-sm font-mono focus:border-[#BC2121] focus:outline-none"
+                        />
+                        {item.bgColor && (
+                          <button
+                            type="button"
+                            onClick={() => updateItem(idx, { bgColor: "" })}
+                            className="h-9 px-2 text-sm text-gray-400 hover:text-gray-700 border border-gray-200 rounded-lg"
+                            title="Reset to section background color"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              {/* Action Buttons (Move, Active, Remove) */}
-              <div className="flex items-center gap-2 shrink-0 pt-2 md:pt-0">
-                <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 mr-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={item.isActive}
-                    onChange={(e) => updateItem(idx, { isActive: e.target.checked })}
-                    className="rounded text-[#BC2121] focus:ring-[#BC2121]"
-                  />
-                  Active
-                </label>
-
-                <button
-                  type="button"
-                  disabled={idx === 0}
-                  onClick={() => {
-                    const newItems = [...items];
-                    const [temp] = newItems.splice(idx, 1);
-                    newItems.splice(idx - 1, 0, temp);
-                    setItems(newItems);
-                  }}
-                  className="p-1.5 text-gray-400 hover:text-gray-700 disabled:opacity-20 transition rounded"
-                  title="Move Up"
-                >
-                  <Icon icon="mdi:arrow-up" />
-                </button>
-                <button
-                  type="button"
-                  disabled={idx === items.length - 1}
-                  onClick={() => {
-                    const newItems = [...items];
-                    const [temp] = newItems.splice(idx, 1);
-                    newItems.splice(idx + 1, 0, temp);
-                    setItems(newItems);
-                  }}
-                  className="p-1.5 text-gray-400 hover:text-gray-700 disabled:opacity-20 transition rounded"
-                  title="Move Down"
-                >
-                  <Icon icon="mdi:arrow-down" />
-                </button>
-
-                <button
-                  type="button"
-                  disabled={items.length === 1}
-                  onClick={() => {
-                    if (items.length > 1) {
-                      setItems((prev) => prev.filter((_, i) => i !== idx));
-                    }
-                  }}
-                  className="p-1.5 text-red-500 hover:bg-red-50 rounded transition disabled:opacity-20 ml-1"
-                  title="Remove Card"
-                >
-                  <Icon icon="mdi:trash-can-outline" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <button
@@ -575,7 +884,7 @@ export default function CircleImageCarouselConfigForm({
         </button>
 
         <p className="text-[11px] text-gray-400 text-center mt-2">
-          {CATEGORY_PAGE_IMAGE_ACCEPT_HINT}
+          {PNG_IMAGE_ACCEPT_HINT}
         </p>
       </div>
     </form>

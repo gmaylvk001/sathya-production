@@ -2,6 +2,11 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
+import {
+  getBadgeClasses,
+  getCardShapeConfig,
+  getOuterCardShapeConfig,
+} from "@/lib/categoryCardShapes";
 
 function resolveItemHref(item) {
   const target = String(item?.slug || item?.url || item?.link || item?.href || "").trim();
@@ -19,7 +24,7 @@ function resolveItemHref(item) {
       }
       return target;
     }
-  } catch (e) { }
+  } catch (e) {}
   if (target.startsWith("/")) return target.replace(/\/+/g, "/");
   return `/${target.replace(/^\/+/, "")}`;
 }
@@ -27,7 +32,6 @@ function resolveItemHref(item) {
 export default function CategoryCircleImageCarousel({ config }) {
   const rawItems = (config?.items || []).filter((i) => i?.image && i?.isActive !== false);
 
-  // Deduplicate categories: prevent already-seen categories / duplicate links from appearing again
   const items = useMemo(() => {
     const seen = new Set();
     return rawItems.filter((item) => {
@@ -38,12 +42,11 @@ export default function CategoryCircleImageCarousel({ config }) {
         .replace(/\/+/g, "/")
         .replace(/\/$/, "");
 
-      const nameKey = String(item?.imageName || item?.name || item?.title || "")
+      const nameKey = String(item?.title || item?.imageName || item?.name || "")
         .toLowerCase()
         .trim()
         .replace(/[^a-z0-9]/g, "");
 
-      // Normalize synonym category names / slugs (e.g. televisions vs led-tv vs tv)
       const isTv =
         slugKey.includes("television") ||
         slugKey.includes("/tv") ||
@@ -72,40 +75,66 @@ export default function CategoryCircleImageCarousel({ config }) {
 
   const rawName = String(config?.name || "Best Price In the Market").trim();
   const mainHeading = rawName.replace(/\.+$/, "") || "Best Price In the Market";
+  const kicker = String(config?.kicker || "").trim();
+  const outerShapeCfg = getOuterCardShapeConfig(config?.cardShape || "rounded-card");
+  const outerCardBg = config?.cardBgColor || "#f3f4f6";
+  const shapeCfg = getCardShapeConfig(config?.shape || "rounded-rect");
+  const defaultBg = config?.bgColor || "#ffffff";
 
   if (!items.length) return null;
 
   return (
     <section className="w-full mb-8 bg-white py-4">
-      {/* Full width container with standard side padding matching other home page sections */}
       <div className="w-full px-4 sm:px-6">
         {/* Heading */}
         <div className="mb-4 sm:mb-6 px-1">
+          {kicker && (
+            <p className="text-[11px] sm:text-xs font-bold text-[#b91c1c] tracking-wider uppercase mb-1">
+              {kicker}
+            </p>
+          )}
           <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-[#d72828] tracking-tight flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
             <span className="text-[#d72828]">{mainHeading}.</span>
-            <span className="text-sm sm:text-base md:text-lg font-medium text-gray-500">
-              Shop by category.
-            </span>
+            {!kicker && (
+              <span className="text-sm sm:text-base md:text-lg font-medium text-gray-500">
+                Shop by category.
+              </span>
+            )}
           </h2>
         </div>
 
-        {/* Responsive Square Cards Grid without carousel */}
+        {/* Cards Grid: Outer Card -> Inner Shaped BG -> PNG Image -> Badge -> Title -> Subtitle */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4 md:gap-5">
           {items.map((item, idx) => {
             const href = resolveItemHref(item);
             const isExternal = /^https?:\/\//i.test(href);
-            const categoryTitle = item.imageName || item.name || item.title || "Category";
+            const categoryTitle = item.title || item.imageName || item.name || "Category";
+            const cardBg = item.bgColor || defaultBg;
+            const badgeClass = getBadgeClasses(item.badgeColor || "red");
 
-            const cardClasses =
-              "group/card flex flex-col items-center w-full no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d62828] text-center";
+            const cardClasses = outerShapeCfg.noCard
+              ? "group/card flex flex-col items-center w-full text-center transition-all duration-300 no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d62828]"
+              : `group/card flex flex-col items-center w-full ${outerShapeCfg.className} p-3 sm:p-4 text-center border border-transparent hover:border-gray-200/90 hover:!bg-white hover:shadow-lg transition-all duration-300 no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d62828]`;
+
+            const cardStyle = outerShapeCfg.noCard
+              ? undefined
+              : { backgroundColor: outerCardBg };
 
             const cardContent = (
               <>
-                {/* Square Box with White Background & Contained Image */}
-                <div className="relative w-full aspect-square bg-white rounded-[20px] sm:rounded-[26px] border-2 sm:border-[2.5px] border-gray-300 shadow-xs group-hover/card:shadow-md transition-all duration-300 flex items-center justify-center p-2.5 sm:p-3.5 md:p-4 overflow-hidden group-hover/card:border-[#d72828] group-hover/card:-translate-y-1">
+                {/* Inner Shaped & Colored PNG Container */}
+                <div
+                  className={`w-full ${shapeCfg.containerClass} ${
+                    shapeCfg.clipPath ? "" : "border border-gray-100/80 shadow-2xs"
+                  } flex items-center justify-center p-3 relative overflow-hidden mb-3 group-hover/card:scale-[1.02] transition-transform duration-300`}
+                  style={{
+                    backgroundColor: cardBg,
+                    clipPath: shapeCfg.clipPath,
+                  }}
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={item.image ? `${item.image}?v=white2` : "/favicon.webp"}
+                    src={item.image}
                     alt={categoryTitle}
                     loading="lazy"
                     decoding="async"
@@ -117,16 +146,30 @@ export default function CategoryCircleImageCarousel({ config }) {
                         e.target.className = "w-16 h-16 opacity-40 object-contain";
                       }
                     }}
-                    className="w-full h-full object-contain select-none pointer-events-none transform scale-100 group-hover/card:scale-105 transition-transform duration-300 ease-out"
+                    className="w-full h-full object-contain max-h-24 sm:max-h-28 select-none pointer-events-none transition-transform duration-300 group-hover/card:scale-105"
                   />
                 </div>
 
-                {/* Category name below the square */}
-                <div className="mt-2 sm:mt-2.5 text-center w-full px-1">
-                  <span className="block text-[12px] min-[400px]:text-[13px] sm:text-[14px] md:text-[15px] font-semibold text-gray-800 line-clamp-2 leading-tight group-hover/card:text-[#d72828] transition-colors duration-200">
-                    {categoryTitle}
+                {/* Pill Offer Badge */}
+                {item.badgeText ? (
+                  <span
+                    className={`inline-flex items-center justify-center px-3 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold tracking-tight shadow-2xs mb-2 ${badgeClass}`}
+                  >
+                    {item.badgeText}
                   </span>
-                </div>
+                ) : null}
+
+                {/* Bold Category Title */}
+                <h3 className="text-sm sm:text-base font-bold text-[#111827] group-hover/card:text-[#d72828] transition-colors leading-snug line-clamp-1 w-full px-1">
+                  {categoryTitle}
+                </h3>
+
+                {/* Subtitle Description */}
+                {item.subtitle && (
+                  <p className="text-[11px] sm:text-xs text-gray-500 mt-1 line-clamp-1 font-normal w-full px-1">
+                    {item.subtitle}
+                  </p>
+                )}
               </>
             );
 
@@ -138,6 +181,7 @@ export default function CategoryCircleImageCarousel({ config }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cardClasses}
+                  style={cardStyle}
                 >
                   {cardContent}
                 </a>
@@ -149,6 +193,7 @@ export default function CategoryCircleImageCarousel({ config }) {
                 key={item._id || idx}
                 href={href}
                 className={cardClasses}
+                style={cardStyle}
               >
                 {cardContent}
               </Link>

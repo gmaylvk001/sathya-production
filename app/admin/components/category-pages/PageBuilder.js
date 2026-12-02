@@ -1161,7 +1161,7 @@ export default function PageBuilder({
                     label:
                       instanceLabels[c.instanceId] ||
                       c.title ||
-                      "Category Cards Carousel",
+                      "Category Cards & Super Matrix",
                   }))}
                 onAddNew={addNewCircleCarouselSet}
                 onEditSet={(instanceId) => {
@@ -1169,7 +1169,7 @@ export default function PageBuilder({
                   setMessage("");
                 }}
                 onDeleteSet={() => {
-                  setMessage("Category Cards Carousel set deleted.");
+                  setMessage("Category Cards & Super Matrix set deleted.");
                   load();
                 }}
                 onBackToList={() => {
@@ -1177,7 +1177,7 @@ export default function PageBuilder({
                   load();
                 }}
                 onSaved={() => {
-                  setMessage("Category Cards Carousel set saved.");
+                  setMessage("Category Cards & Super Matrix set saved.");
                   load();
                 }}
               />
