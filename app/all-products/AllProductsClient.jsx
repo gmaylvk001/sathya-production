@@ -1435,11 +1435,10 @@ export default function AllProductsClient() {
                           <button
                             onClick={() => handleBuyNow(product)}
                             disabled={isAdding}
-                            className={`w-full font-bold py-2.5 px-5 rounded shadow-sm text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 ${
-                              isAdding
+                            className={`w-full font-bold py-2.5 px-5 rounded shadow-sm text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 ${isAdding
                                 ? "bg-red-700 text-white opacity-80 cursor-wait"
                                 : "bg-[#d72828] hover:bg-red-700 active:scale-95 text-white"
-                            }`}
+                              }`}
                           >
                             {isAdding ? (
                               <>

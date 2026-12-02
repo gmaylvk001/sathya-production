@@ -31,9 +31,8 @@ function StarRating({ value, onChange }) {
           className="focus:outline-none"
         >
           <span
-            className={`text-2xl ${
-              star <= value ? "text-yellow-400" : "text-gray-300"
-            }`}
+            className={`text-2xl ${star <= value ? "text-yellow-400" : "text-gray-300"
+              }`}
           >
             ★
           </span>
@@ -56,11 +55,10 @@ function DynamicTabs({ tabs, activeName, onTabChange, reviewsRef }) {
                 key={tab.name}
                 type="button"
                 onClick={() => onTabChange && onTabChange(tab.name)}
-                className={`px-3 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wider transition-all duration-150 whitespace-nowrap flex-shrink-0 rounded-t ${
-                  isActive
-                    ? "bg-[#d32f2f] text-white"
-                    : "bg-transparent text-gray-800 hover:text-[#d32f2f]"
-                }`}
+                className={`px-3 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wider transition-all duration-150 whitespace-nowrap flex-shrink-0 rounded-t ${isActive
+                  ? "bg-[#d32f2f] text-white"
+                  : "bg-transparent text-gray-800 hover:text-[#d32f2f]"
+                  }`}
               >
                 {tab.label || tab.name}
               </button>
@@ -115,7 +113,7 @@ function ReviewsTab({ productId, reviewForm, setReviewForm, handleReviewSubmit, 
           setQaItems(Array.isArray(data.items) ? data.items : []);
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (!cancelled) setQaLoading(false);
       });
@@ -487,11 +485,13 @@ function ReturnPolicySupportFooter({ support }) {
           Call Sathya Customer Care at{" "}
           <a
             href={support.phoneHref}
-            className="font-semibold text-[#d32f2f] hover:underline whitespace-nowrap"
+            className="font-semibold text-[#d72828] hover:underline whitespace-nowrap"
           >
             {support.phoneDisplay}
-          </a>{" "}
-          <span className="text-gray-500">({support.supportHours})</span>
+          </a>
+          {support.supportHours ? (
+            <> <span className="text-gray-500">({support.supportHours})</span></>
+          ) : null}
         </div>
       </div>
 
@@ -546,72 +546,31 @@ function ReturnPolicyTabContent({ product }) {
   }
 
   return (
-    <div className="w-full text-left max-w-4xl py-2 space-y-4">
-      <div className="rounded-xl border border-red-100 bg-red-50/60 p-3.5 sm:p-4 flex items-start gap-3">
-        <span className="w-8 h-8 rounded-lg bg-[#d32f2f] text-white flex items-center justify-center shrink-0 mt-0.5">
-          <FiShield className="w-4 h-4" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-sm sm:text-base font-bold text-gray-900">
-            {defaultPolicy.heading}
-          </h3>
-          <p className="text-xs sm:text-sm text-gray-600 mt-0.5 leading-relaxed">
-            {defaultPolicy.subheading}
-          </p>
-        </div>
+    <div className="w-full text-left max-w-3xl py-2 space-y-5">
+      <div className="border-b border-gray-200 pb-3">
+        <h3 className="text-base font-bold text-gray-900">
+          {defaultPolicy.heading}
+        </h3>
+        <p className="text-xs sm:text-sm text-gray-600 mt-1 leading-relaxed">
+          {defaultPolicy.subheading}
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
-        {defaultPolicy.sections.map((section) => {
-          const SectionIcon = POLICY_SECTION_ICONS[section.id] || FiShield;
-          return (
-            <div
-              key={section.id}
-              className="rounded-xl border border-gray-200 bg-white p-4 space-y-2.5 shadow-sm"
-            >
-              <div className="flex items-center gap-2">
-                <SectionIcon className="w-4 h-4 text-[#d32f2f] shrink-0" />
-                <h4 className="text-sm font-bold text-gray-900">{section.title}</h4>
-              </div>
-              <ul className="space-y-1.5 text-xs sm:text-sm text-gray-700 leading-relaxed">
-                {section.points.map((segments, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span
-                      className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#d32f2f] shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 break-words">
-                      {renderPolicySegments(segments)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-
-        <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-2.5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <FiFileText className="w-4 h-4 text-[#d32f2f] shrink-0" />
-            <h4 className="text-sm font-bold text-gray-900">
-              {defaultPolicy.bankRefundDetails.title}
+      <div className="space-y-4">
+        {defaultPolicy.sections.map((section) => (
+          <div key={section.id} className="space-y-1.5">
+            <h4 className="text-sm font-semibold text-gray-900">
+              {section.title}
             </h4>
+            <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-gray-700 leading-relaxed">
+              {section.points.map((segments, idx) => (
+                <li key={idx} className="break-words">
+                  {renderPolicySegments(segments)}
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs sm:text-sm text-gray-700">
-            {defaultPolicy.bankRefundDetails.fields.map((field) => (
-              <li
-                key={field}
-                className="flex items-center gap-2 rounded-md bg-gray-50 border border-gray-100 px-2.5 py-1.5"
-              >
-                <span
-                  className="w-1.5 h-1.5 rounded-full bg-gray-400 shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="font-medium text-gray-800 break-words">{field}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        ))}
       </div>
 
       <ReturnPolicySupportFooter support={support} />
@@ -635,6 +594,7 @@ export default function ProductDetailsSection({
   const { updateHeaderdetails, setIsLoggedIn, setUserData, setIsAdmin } = useHeaderdetails();
   const [brandName, setBrandName] = useState("");
   const reviewsRef = useRef(null);
+  const sectionRef = useRef(null);
 
   const productHighlights = useMemo(
     () => parseProductHighlights(product?.product_highlights),
@@ -674,10 +634,31 @@ export default function ProductDetailsSection({
           window.scrollTo({ top: y, behavior: "smooth" });
         }
       }, 300);
+    } else if (typeof window !== "undefined" && window.location.hash === "#return-policy") {
+      setActiveTab("return-policy");
     } else {
       setActiveTab("manufacturer");
     }
   }, [product?._id]);
+
+  // Allow trust strip "Read more" button to open Return Policy tab and scroll smoothly to it
+  useEffect(() => {
+    const handleOpenReturnPolicy = () => {
+      setActiveTab("return-policy");
+      setTimeout(() => {
+        const headerEl = document.querySelector("header");
+        const headerHeight = headerEl ? headerEl.offsetHeight : 0;
+        const targetEl = sectionRef.current || document.getElementById("pdp-details-section");
+        if (targetEl) {
+          const y = targetEl.getBoundingClientRect().top + window.scrollY - headerHeight - 12;
+          window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+        }
+      }, 80);
+    };
+
+    window.addEventListener("openPdpReturnPolicy", handleOpenReturnPolicy);
+    return () => window.removeEventListener("openPdpReturnPolicy", handleOpenReturnPolicy);
+  }, []);
 
   const fetchBrand = async () => {
     try {
@@ -756,7 +737,7 @@ export default function ProductDetailsSection({
       const unescaped = s.replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, "\\");
       parsed = tryParse(unescaped);
       if (parsed !== undefined) return typeof parsed === "string" ? parseJSONSafe(parsed) : parsed;
-    } catch {}
+    } catch { }
 
     return null;
   };
@@ -978,15 +959,15 @@ export default function ProductDetailsSection({
       if (!value) return true;
       const strValue = String(value).trim().toLowerCase();
       const nullPatterns = [
-        "", "null", "undefined", "n/a", "none", "-", 
+        "", "null", "undefined", "n/a", "none", "-",
         "null null", "undefined undefined", "nan",
         "<p>null</p>", "<p>undefined</p>", "<p>n/a</p>",
         "&lt;p&gt;null&lt;/p&gt;", "&lt;p&gt;undefined&lt;/p&gt;"
       ];
-      return nullPatterns.includes(strValue) || 
-             strValue.replace(/<[^>]*>/g, '').trim() === 'null' ||
-             strValue === '<p></p>' ||
-             strValue === '<p> </p>';
+      return nullPatterns.includes(strValue) ||
+        strValue.replace(/<[^>]*>/g, '').trim() === 'null' ||
+        strValue === '<p></p>' ||
+        strValue === '<p> </p>';
     };
 
     const descObj = parseJSONSafe(product?.description);
@@ -1001,7 +982,7 @@ export default function ProductDetailsSection({
       },
       {
         icon: <FiHash size={16} className="text-white" />,
-        label: "Item Code", 
+        label: "Item Code",
         value: product?.item_code,
       },
       {
@@ -1017,7 +998,7 @@ export default function ProductDetailsSection({
       {
         icon: <FiBox size={14} className="text-white" />,
         label: "Dimensions",
-        value: product?.dimensions, 
+        value: product?.dimensions,
       }
     ].filter(item => item.value && !isNullContent(item.value));
 
@@ -1046,7 +1027,7 @@ export default function ProductDetailsSection({
           const txt = document.createElement("textarea");
           txt.innerHTML = cleaned;
           cleaned = txt.value;
-        } catch {}
+        } catch { }
       }
       return cleaned;
     };
@@ -1364,7 +1345,7 @@ export default function ProductDetailsSection({
   );
 
   return (
-    <div className="mt-2 w-full">
+    <div ref={sectionRef} id="pdp-details-section" className="mt-2 w-full">
       <div className="bg-white py-2 px-1 sm:px-2 max-w-7xl mx-auto">
         <DynamicTabs
           tabs={tabsForUI}

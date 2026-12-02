@@ -27,6 +27,7 @@ import { FaStore, FaPhoneAlt } from "react-icons/fa";
 import { FaShield } from "react-icons/fa6";
 import { FaShoppingCart, FaHeart, FaShareAlt, FaRupeeSign, FaCartPlus } from "react-icons/fa";
 import AvailableInStoreNotice from "@/components/product/AvailableInStoreNotice";
+import PdpTrustBadges from "@/components/product/PdpTrustBadges";
 import {
   ThumbnailStrip,
   PdpLightboxModal,
@@ -2162,6 +2163,7 @@ export default function ProductClient({ initialProduct = null, lspPdpEnabled = f
                   )}
                 </div>
               )}
+              {isInStock && <PdpTrustBadges className="mt-2.5" />}
             </div>
           </div>
 
@@ -2998,6 +3000,7 @@ export default function ProductClient({ initialProduct = null, lspPdpEnabled = f
                             }
                           />
                           )}
+                          <PdpTrustBadges className="mt-1" />
                         </>
                     ) : (
                       /* Out of Stock Notice */
