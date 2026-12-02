@@ -20,6 +20,13 @@
   }
 }
 
+/* BUG-008: Elevate floating WhatsApp above mobile sticky CTA strictly on /checkout (< 768px) */
+@media (max-width: 767px) {
+  .widgetWrapper.checkoutMobileOffset {
+    bottom: max(92px, calc(80px + env(safe-area-inset-bottom, 12px)));
+  }
+}
+
 .widgetLink {
   pointer-events: auto; /* Re-enable clicks for the button */
   position: relative;

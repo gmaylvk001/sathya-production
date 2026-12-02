@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import styles from "./WhatsAppWidget.module.css";
 
 const DEFAULT_PHONE = "919164698985";
@@ -25,10 +26,13 @@ export default function WhatsAppWidget({
   className = "",
 }) {
   const [mounted, setMounted] = useState(false);
+  const pathname = usePathname();
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const isCheckoutRoute =
+    pathname === "/checkout" || Boolean(pathname?.startsWith("/checkout/"));
   const arcPathId = "whatsapp_curved_path";
 
   // Sanitize phone number (keeps digits only, India code 91)
@@ -42,7 +46,9 @@ export default function WhatsAppWidget({
 
   return (
     <aside
-      className={`${styles.widgetWrapper} ${className}`.trim()}
+      className={`${styles.widgetWrapper} ${
+        isCheckoutRoute ? styles.checkoutMobileOffset : ""
+      } ${className}`.trim()}
       aria-label="WhatsApp customer support assistance"
     >
       <a
