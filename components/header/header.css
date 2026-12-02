@@ -1,0 +1,309 @@
+/* Static Header Stylesheet — bundled into main CSS for zero-FOUC first paint */
+
+:root {
+  --search-h: clamp(38px, 3.2vw, 44px);
+  --search-radius: 999px;
+  --accent: #ED1C24;
+  --search-border: #e5e7eb;
+  --muted: #6b7280;
+  --hdr-topbar-h: clamp(30px, 2.4vw, 36px);
+  --hdr-main-h: clamp(58px, 5vw, 72px);
+  --hdr-menu-h: clamp(36px, 3vw, 42px);
+  --hdr-menu-classic-h: clamp(40px, 3.4vw, 48px);
+}
+
+/* Shared site-wide container matching homepage sections (w-full px-4 sm:px-6) */
+.site-container {
+  width: 100%;
+  margin: 0 auto;
+  padding-left: 16px;
+  padding-right: 16px;
+  box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .site-container {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+.hdr-inner {
+  display: flex;
+  align-items: center;
+}
+
+.hdr-topbar {
+  width: 100%;
+  min-height: var(--hdr-topbar-h);
+}
+
+.hdr-main-row {
+  height: var(--hdr-main-h);
+}
+
+.hdr-menu-bar {
+  min-height: var(--hdr-menu-h);
+  border-top: none;
+  border-bottom: none;
+  box-shadow: none;
+}
+
+.hdr-menu-row {
+  height: var(--hdr-menu-h);
+}
+
+.hdr-menu-row-classic {
+  height: var(--hdr-menu-classic-h);
+}
+
+.hdr-menu-link {
+  color: var(--hdr-menu-text, #ffffff);
+  transition: color 0.15s ease;
+}
+
+.hdr-menu-link:hover,
+.hdr-menu-link-active {
+  color: var(--hdr-menu-hover, #ffe600);
+}
+
+/* Search Bar Structural Layout */
+.header-search {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  height: var(--search-h);
+  background: #fff;
+  border: 1.5px solid var(--search-border);
+  border-radius: var(--search-radius);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  box-sizing: border-box;
+}
+
+.header-search:focus-within {
+  border-color: var(--hdr-search-btn, var(--accent));
+  box-shadow: 0 0 0 3px rgba(215, 40, 40, 0.12);
+}
+
+.header-search-select-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  height: 100%;
+  border-right: 1px solid #eee;
+  background: #fafafa;
+  display: flex;
+  align-items: center;
+}
+
+.header-search-select {
+  height: 100%;
+  width: auto;
+  min-width: 105px;
+  max-width: 145px;
+  padding: 0 24px 0 12px;
+  border: 0;
+  background: transparent;
+  color: #111;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.header-search-select-wrap::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-40%);
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #6b7280;
+  pointer-events: none;
+}
+
+.header-search-field {
+  position: relative;
+  flex: 1 1 auto;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.header-search-input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 0 12px;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.header-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.header-search-btn {
+  flex: 0 0 auto;
+  height: 100%;
+  min-width: 48px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--hdr-search-btn, var(--accent));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.header-search-btn:hover {
+  filter: brightness(0.9);
+}
+
+.header-search-btn:active {
+  transform: scale(0.98);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --search-h: 40px;
+    --search-radius: 12px;
+  }
+
+  .header-search-select {
+    min-width: 72px;
+    max-width: 100px;
+    font-size: 11px;
+    padding: 0 20px 0 8px;
+  }
+
+  .header-search-btn {
+    min-width: 42px;
+    padding: 0 12px;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .header-search-select {
+    min-width: 88px;
+    max-width: 120px;
+    font-size: 12px;
+    padding: 0 22px 0 10px;
+  }
+}
+
+@media (min-width: 1025px) {
+  .header-search-select {
+    min-width: 110px;
+    max-width: 150px;
+    font-size: 12.5px;
+    padding: 0 24px 0 12px;
+  }
+}
+
+/* BUG-002 Isolated Mobile Search Bar Layout (<= 767px / Mobile View) */
+.header-search--mobile {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.header-search--mobile .header-search-select-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 95px;
+  height: 100%;
+  border-right: 1px solid #eee;
+  background: #fafafa;
+  display: flex;
+  align-items: center;
+}
+
+.header-search--mobile .header-search-select-wrap:focus-within {
+  background: #f3f4f6;
+}
+
+.header-search--mobile .header-search-select-wrap::after {
+  right: 7px;
+}
+
+.header-search-select-label {
+  display: inline-block;
+  width: auto;
+  max-width: 95px;
+  padding: 0 20px 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #111;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.header-search--mobile .header-search-select-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.header-search--mobile .header-search-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.header-search--mobile .header-search-input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.header-search--mobile .header-search-input.pr-7 {
+  padding-right: 28px;
+}
+
+.header-search--mobile .header-search-btn {
+  flex: 0 0 auto;
+  height: 100%;
+  min-width: 42px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

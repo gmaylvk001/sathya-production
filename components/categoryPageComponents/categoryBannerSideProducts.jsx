@@ -318,8 +318,8 @@ export default function CategoryBannerSideProducts({
   return (
     <section className="w-full mb-8 bg-white">
       <div className="w-full px-4 sm:px-6">
-        <BannerLink href={mainHref} className="block w-full mb-4 overflow-hidden rounded-sm">
-          <picture>
+        <BannerLink href={mainHref} className="block w-full max-w-full mb-4 overflow-hidden rounded-sm">
+          <picture className="block w-full">
             {mainMobile && mainMobile !== mainDesktop ? (
               <source media="(max-width: 767px)" srcSet={mainMobile} />
             ) : null}
@@ -329,7 +329,7 @@ export default function CategoryBannerSideProducts({
               alt=""
               loading="lazy"
               decoding="async"
-              className="w-full h-auto object-cover aspect-[16/5] sm:aspect-[16/4]"
+              className="block w-full h-auto max-w-full object-contain md:aspect-[16/4] md:object-cover md:object-center"
             />
           </picture>
         </BannerLink>

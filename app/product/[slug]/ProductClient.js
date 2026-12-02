@@ -27,12 +27,14 @@ import { FaStore, FaPhoneAlt } from "react-icons/fa";
 import { FaShield } from "react-icons/fa6";
 import { FaShoppingCart, FaHeart, FaShareAlt, FaRupeeSign, FaCartPlus } from "react-icons/fa";
 import AvailableInStoreNotice from "@/components/product/AvailableInStoreNotice";
+import PdpTrustBadges from "@/components/product/PdpTrustBadges";
 import {
   ThumbnailStrip,
   PdpLightboxModal,
   filterValidProductImages,
 } from "@/components/product/PdpGalleryWidgets";
 import { isOpenBoxEligible, CLEARANCE_PHONE } from "@/lib/openBoxHelper";
+import { formatGetItByText } from "@/lib/pdpDeliveryDateHelper";
 import { FiShoppingCart } from "react-icons/fi";
 import { TbTruckDelivery } from "react-icons/tb";
 import { IoFastFoodOutline, IoReload, IoCardOutline, IoShieldCheckmark, IoStorefront, IoLocationOutline } from "react-icons/io5";
@@ -2161,6 +2163,7 @@ export default function ProductClient({ initialProduct = null, lspPdpEnabled = f
                   )}
                 </div>
               )}
+              {isInStock && <PdpTrustBadges className="mt-2.5" />}
             </div>
           </div>
 
@@ -2710,7 +2713,18 @@ export default function ProductClient({ initialProduct = null, lspPdpEnabled = f
                           ? "Checking delivery..."
                           : deliveryInfo?.available === false
                             ? (deliveryInfo?.message || "Not Available for Delivery at Your Location")
-                            : (deliveryInfo?.message || "Delivery in 2 Days")}
+                            : formatGetItByText(
+                                deliveryInfo?.etaDate ||
+                                  deliveryInfo?.deliveryDate ||
+                                  (Number(deliveryInfo?.deliveryDays) > 0
+                                    ? Number(deliveryInfo.deliveryDays)
+                                    : null) ||
+                                  (Number(deliveryInfo?.days) > 0
+                                    ? Number(deliveryInfo.days)
+                                    : null) ||
+                                  deliveryInfo?.message,
+                                { fallback: deliveryInfo?.message || "Delivery in 2 Days" }
+                              )}
                       </span>
                     </div>
                     <div className="p-2.5 text-center">
@@ -2986,6 +3000,7 @@ export default function ProductClient({ initialProduct = null, lspPdpEnabled = f
                             }
                           />
                           )}
+                          <PdpTrustBadges className="mt-1" />
                         </>
                     ) : (
                       /* Out of Stock Notice */

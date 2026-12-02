@@ -23,6 +23,7 @@ export async function POST(req) {
     const body = await req.json();
     const mode = String(body.mode || "").trim();
     const batchSize = parseBatchSize(body.batchSize);
+    const matchMode = body.matchMode === "mobile_exist_id" ? "mobile_exist_id" : "strict";
 
     if (!["selected", "role", "all"].includes(mode)) {
       return NextResponse.json({ error: "mode must be selected, role, or all" }, { status: 400 });
@@ -69,7 +70,7 @@ export async function POST(req) {
       cursor = existUsers.length ? String(existUsers[existUsers.length - 1]._id) : null;
     }
 
-    const result = await processExistUserMoves(existUsers);
+    const result = await processExistUserMoves(existUsers, { matchMode });
     invalidateExistUsersCache();
     const skippedCount = result.skipped.length;
 
@@ -81,6 +82,7 @@ export async function POST(req) {
       failed: result.failed,
       scanned: existUsers.length,
       mappedDetailsCount: result.mappedDetailsCount,
+      matchMode,
       done,
       cursor,
     });

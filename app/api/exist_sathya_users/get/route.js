@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
-import ExistSathyaUser from "@/models/ExistSathyaUser";
 import {
   annotateRow,
   buildListFilter,
   ensureExistUsersIndexesOnce,
+  findListPage,
   findMoveFilteredPage,
-  getLiveSets,
-  LIST_PROJECTION,
-  LIST_SORT,
   parseListParams,
 } from "@/lib/existSathyaUsersList";
 
@@ -28,34 +25,17 @@ export async function GET(req) {
 
     const { page, limit, move, q, role, start, end } = parseListParams(req.nextUrl.searchParams);
     const filter = buildListFilter({ q, role, start, end });
-    const sets = await getLiveSets();
-
-    let total;
-    let rows;
-
-    if (move) {
-      const result = await findMoveFilteredPage({ filter, move, sets, page, limit });
-      total = result.total;
-      rows = result.rows;
-    } else {
-      [total, rows] = await Promise.all([
-        ExistSathyaUser.countDocuments(filter),
-        ExistSathyaUser.find(filter)
-          .select(LIST_PROJECTION)
-          .sort(LIST_SORT)
-          .skip((page - 1) * limit)
-          .limit(limit)
-          .lean(),
-      ]);
-    }
+    const result = move
+      ? await findMoveFilteredPage({ filter, move, page, limit })
+      : await findListPage({ filter, page, limit });
 
     return NextResponse.json(
       {
-        data: rows.map((row) => annotateRow(row, sets)),
-        total,
+        data: result.rows.map((row) => annotateRow(row, result.sets)),
+        total: result.total,
         page,
         limit,
-        totalPages: Math.max(1, Math.ceil(total / limit)),
+        totalPages: Math.max(1, Math.ceil(result.total / limit)),
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );

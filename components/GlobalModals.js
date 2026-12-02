@@ -4,6 +4,7 @@ import { useModal } from '@/context/ModalContext';
 import { AuthModal } from './AuthModal';
 import LiveDemoModal from './LiveDemoModal';
 import RegionSelectorModal from './RegionSelectorModal';
+import KarnatakaWosTermsModal from './KarnatakaWosTermsModal';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -21,6 +22,7 @@ const GlobalModals = () => {
     <>
       <ToastContainer position="top-right" autoClose={4000} />
       <RegionSelectorModal />
+      <KarnatakaWosTermsModal />
       {showAuthModal && (
         <AuthModal
           error={authError}

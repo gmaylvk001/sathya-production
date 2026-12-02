@@ -7,6 +7,9 @@ try {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: process.env.BUILD_DIR || ".next",
+  env: {
+    UniletCashOnDeliveryActive: process.env.UniletCashOnDeliveryActive || "False",
+  },
   staticPageGenerationTimeout: 120,
   // Faster production builds: skip broken ESLint worker + typecheck gate (run `npm run lint` in CI).
   eslint: {

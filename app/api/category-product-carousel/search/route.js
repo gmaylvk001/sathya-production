@@ -279,11 +279,40 @@ export async function GET(req) {
       ],
     };
 
+    const inStockCondition = {
+      $and: [
+        {
+          $or: [
+            { stock_status: { $exists: false } },
+            { stock_status: null },
+            { stock_status: "" },
+            { stock_status: { $not: /^(out[\s_]*of[\s_]*stock|sold[\s_]*out)$/i } },
+          ],
+        },
+        {
+          $or: [
+            { quantity: { $gte: 10 } },
+            { quantity: { $exists: false } },
+            { quantity: null },
+          ],
+        },
+      ],
+    };
+
+    // Only restrict to online in-stock when browsing without a keyword search;
+    // when searching by keyword (q), include out-of-stock/sold-out items so UI can show them as non-addable.
+    const stockFilterList = q.length > 0 ? [] : [inStockCondition];
+
     const queryObj = {
-      ...activeStatusCondition,
-      product_type: { $nin: ["gift", "Gift", "GIFT"] },
-      movement: { $not: /gift/i },
-      ...(filters.length > 0 ? { $and: filters } : {}),
+      $and: [
+        activeStatusCondition,
+        ...stockFilterList,
+        {
+          product_type: { $nin: ["gift", "Gift", "GIFT"] },
+          movement: { $not: /gift/i },
+        },
+        ...filters,
+      ],
     };
 
     let products = await Product.find(queryObj)
@@ -320,8 +349,15 @@ export async function GET(req) {
         ];
 
         products = await Product.find({
-          ...activeStatusCondition,
-          ...(fallbackFilters.length > 0 ? { $and: fallbackFilters } : {}),
+          $and: [
+            activeStatusCondition,
+            ...stockFilterList,
+            {
+              product_type: { $nin: ["gift", "Gift", "GIFT"] },
+              movement: { $not: /gift/i },
+            },
+            ...fallbackFilters,
+          ],
         })
           .select(
             "name slug images price special_price model_number item_code movement stock_status quantity brand search_keywords category sub_category sub_category_new_name createdAt"
@@ -347,8 +383,15 @@ export async function GET(req) {
       ];
 
       products = await Product.find({
-        ...activeStatusCondition,
-        ...(nameFallbackFilters.length > 0 ? { $and: nameFallbackFilters } : {}),
+        $and: [
+          activeStatusCondition,
+          ...stockFilterList,
+          {
+            product_type: { $nin: ["gift", "Gift", "GIFT"] },
+            movement: { $not: /gift/i },
+          },
+          ...nameFallbackFilters,
+        ],
       })
         .select(
           "name slug images price special_price model_number item_code movement stock_status quantity brand search_keywords category sub_category sub_category_new_name createdAt"

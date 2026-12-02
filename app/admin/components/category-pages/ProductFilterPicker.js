@@ -227,9 +227,39 @@ export default function ProductFilterPicker({
     });
   };
 
+  const getProductStockState = (product) => {
+    const rawStatus = String(product?.stock_status ?? "").trim().toLowerCase();
+    if (
+      rawStatus === "out of stock" ||
+      rawStatus === "outofstock" ||
+      rawStatus === "out_of_stock"
+    ) {
+      return { available: false, label: "Out of Stock", tone: "rose" };
+    }
+    if (
+      rawStatus === "sold out" ||
+      rawStatus === "soldout" ||
+      rawStatus === "sold_out"
+    ) {
+      return { available: false, label: "Sold Out", tone: "rose" };
+    }
+    if (product?.quantity !== undefined && product?.quantity !== null && product?.quantity !== "") {
+      const qty = Number(product.quantity);
+      if (!Number.isFinite(qty) || qty <= 0) {
+        return { available: false, label: "Out of Stock", tone: "rose" };
+      }
+      if (qty < 10) {
+        return { available: false, label: "Sold Out Online", tone: "amber" };
+      }
+    }
+    return { available: true, label: "In Stock", tone: "emerald" };
+  };
+
   // Toggle select all eligible items
   const toggleSelectAll = () => {
-    const unselectedProducts = products.filter((p) => !selectedIdSet.has(String(p._id)));
+    const unselectedProducts = products.filter(
+      (p) => !selectedIdSet.has(String(p._id)) && getProductStockState(p).available
+    );
     if (checkedIds.size === unselectedProducts.length && unselectedProducts.length > 0) {
       setCheckedIds(new Set());
     } else {
@@ -240,7 +270,10 @@ export default function ProductFilterPicker({
   // Bulk add checked items
   const handleAddChecked = () => {
     if (checkedIds.size === 0) return;
-    const toAdd = products.filter((p) => checkedIds.has(String(p._id)));
+    const toAdd = products.filter(
+      (p) => checkedIds.has(String(p._id)) && getProductStockState(p).available
+    );
+    if (toAdd.length === 0) return;
     if (onAddMultipleProducts) {
       onAddMultipleProducts(toAdd);
     } else {
@@ -251,6 +284,7 @@ export default function ProductFilterPicker({
 
   // Single add
   const handleAddSingle = (product) => {
+    if (!getProductStockState(product).available) return;
     onAddProduct?.(product);
   };
 
@@ -516,11 +550,18 @@ export default function ProductFilterPicker({
             <button
               type="button"
               onClick={toggleSelectAll}
-              className="px-2.5 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors cursor-pointer"
+              disabled={
+                products.filter(
+                  (p) => !selectedIdSet.has(String(p._id)) && getProductStockState(p).available
+                ).length === 0
+              }
+              className="px-2.5 py-1 text-xs font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed rounded-md transition-colors cursor-pointer"
             >
               {checkedIds.size > 0 &&
               checkedIds.size ===
-                products.filter((p) => !selectedIdSet.has(String(p._id))).length
+                products.filter(
+                  (p) => !selectedIdSet.has(String(p._id)) && getProductStockState(p).available
+                ).length
                 ? "Deselect All"
                 : "Select All Available"}
             </button>
@@ -545,14 +586,16 @@ export default function ProductFilterPicker({
           {products.map((p) => {
             const isAlreadyAdded = selectedIdSet.has(String(p._id));
             const isChecked = checkedIds.has(String(p._id));
+            const stockState = getProductStockState(p);
+            const isUnavailable = !stockState.available;
             const imgSrc = productImageSrc(p);
 
             return (
               <div
                 key={p._id}
                 className={`p-2.5 flex items-center gap-3 transition-colors ${
-                  isAlreadyAdded
-                    ? "bg-gray-50/80 opacity-60"
+                  isAlreadyAdded || isUnavailable
+                    ? "bg-gray-50/80 opacity-65"
                     : isChecked
                     ? "bg-red-50/40"
                     : "hover:bg-white bg-white/50"
@@ -562,7 +605,7 @@ export default function ProductFilterPicker({
                 <input
                   type="checkbox"
                   checked={isChecked}
-                  disabled={isAlreadyAdded}
+                  disabled={isAlreadyAdded || isUnavailable}
                   onChange={() => toggleCheck(String(p._id))}
                   className="w-4 h-4 text-[#ED1C24] rounded border-gray-300 focus:ring-[#ED1C24] cursor-pointer disabled:cursor-not-allowed"
                 />
@@ -596,6 +639,17 @@ export default function ProductFilterPicker({
                         {p.movement}
                       </span>
                     )}
+                    {isUnavailable && (
+                      <span
+                        className={`text-[9px] px-1.5 py-0.2 rounded border font-semibold ${
+                          stockState.tone === "amber"
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : "bg-rose-50 text-rose-700 border-rose-200"
+                        }`}
+                      >
+                        {stockState.label}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 mt-0.5 text-[11px] text-gray-500 flex-wrap">
@@ -620,6 +674,15 @@ export default function ProductFilterPicker({
                       <Icon icon="mdi:check" className="w-3.5 h-3.5" />
                       Added
                     </span>
+                  ) : isUnavailable ? (
+                    <button
+                      type="button"
+                      disabled
+                      title={`${stockState.label} - Cannot add`}
+                      className="px-2.5 py-1 text-xs font-medium text-gray-500 bg-gray-100 border border-gray-200 rounded cursor-not-allowed"
+                    >
+                      {stockState.label}
+                    </button>
                   ) : (
                     <button
                       type="button"

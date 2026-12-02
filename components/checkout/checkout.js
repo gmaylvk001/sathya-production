@@ -29,11 +29,17 @@ import {
 } from "@/lib/storePickupHelper";
 import { useStorePickupFilter } from "@/hooks/useStorePickupFilter";
 import { applyDiscountToItems as sharedApplyDiscountToItems } from "@/lib/cart/couponMath";
+import { getStartingEmi } from "@/lib/emiCalculator";
 import {
   computeItemDeliveryEstimate,
   isHeavyInstallationProduct,
   isValidDeliveryPincode,
 } from "@/lib/cart/deliveryEstimate";
+
+function isUniletCashOnDeliveryEnabled() {
+  const flag = String(process.env.UniletCashOnDeliveryActive || "").trim().toLowerCase();
+  return flag === "true" || flag === "1";
+}
 
 const loadRazorpay = () => {
   return new Promise((resolve) => {
@@ -1174,6 +1180,20 @@ export default function CheckoutPage() {
   const [addressModalType, setAddressModalType] = useState('shipping');
   const [editAddressId, setEditAddressId] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('online');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const pref = params.get('payment') || localStorage.getItem('preferredPaymentMethod');
+      if (pref === 'emi') {
+        setPaymentMethod('emi');
+        localStorage.removeItem('preferredPaymentMethod');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
   const [error, setError] = useState('');
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [cartItems, setCartItems] = useState([]);
@@ -1428,6 +1448,10 @@ export default function CheckoutPage() {
     );
 
   const isKarnataka = formData.deliveryType === 'store' ? Boolean(isKarnatakaStorePickup) : Boolean(isKarnatakaDelivery);
+  const uniletCashOnly =
+    isUniletCashOnDeliveryEnabled() &&
+    isKarnataka &&
+    (formData.deliveryType === 'home' || formData.deliveryType === 'store');
 
   const hasUniletItems = useMemo(() => {
     return cartItems.some((item) => {
@@ -1860,13 +1884,23 @@ export default function CheckoutPage() {
     }
   };
 
+  useEffect(() => {
+    if (uniletCashOnly) {
+      if (paymentMethod !== 'Cash on Delivery') setPaymentMethod('Cash on Delivery');
+      return;
+    }
+    if (formData.deliveryType === 'home' && paymentMethod === 'Cash on Delivery') {
+      setPaymentMethod('online');
+    }
+  }, [uniletCashOnly, formData.deliveryType, paymentMethod]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     // Visual-only convenience: when switching to store pickup, surface "Pay at store" as the
     // highlighted payment option to match the in-store collection flow shown in the design.
     if (name === 'deliveryType') {
-      if (value === 'store') {
+      if (value === 'store' || (value === 'home' && uniletCashOnly)) {
         setPaymentMethod('Cash on Delivery');
       } else if (value === 'home' && paymentMethod === 'Cash on Delivery') {
         setPaymentMethod('online');
@@ -2192,13 +2226,6 @@ export default function CheckoutPage() {
         return;
       }
 
-      if (formData.deliveryType === 'home' && paymentMethod === 'Cash on Delivery') {
-        toast.error('Cash on delivery is not available for home delivery. Please select online payment.');
-        setPaymentMethod('online');
-        setIsSubmitting(false);
-        return;
-      }
-
       if (formData.deliveryType === 'store' && !formData.selectedStore) {
         toast.error('Please select a pickup store before continuing to payment.');
         return;
@@ -2307,6 +2334,18 @@ export default function CheckoutPage() {
               : (isKarnatakaPincode(normHeaderPin) || /karnataka/i.test(currentSt))
           );
 
+      const placeAsUniletCash =
+        isUniletCashOnDeliveryEnabled() &&
+        Boolean(isKarnataka) &&
+        (formData.deliveryType === 'home' || formData.deliveryType === 'store');
+      if (formData.deliveryType === 'home' && paymentMethod === 'Cash on Delivery' && !placeAsUniletCash) {
+        toast.error('Cash on delivery is not available for home delivery. Please select online payment.');
+        setPaymentMethod('online');
+        setIsSubmitting(false);
+        return;
+      }
+      const activePaymentMethod = placeAsUniletCash ? 'Cash on Delivery' : paymentMethod;
+
       if (shippingAddress?.pincode) {
         try {
           setPincode(shippingAddress.pincode);
@@ -2327,11 +2366,11 @@ export default function CheckoutPage() {
       let order_number = buildOrderNumber(isKarnataka);
       let paymentId = '', paymentStatus = '', paymentMode = '';
 
-      if (paymentMethod === 'Cash on Delivery') {
+      if (activePaymentMethod === 'Cash on Delivery') {
         paymentId = 'COD_' + Date.now(); paymentStatus = 'pending'; paymentMode = 'Cash on Delivery';
-      } else if (paymentMethod === 'pay_at_store') {
+      } else if (activePaymentMethod === 'pay_at_store') {
         paymentId = 'PAS_' + Date.now(); paymentStatus = 'pending'; paymentMode = 'Pay at Store';
-      } else if (paymentMethod === 'online' || paymentMethod === 'emi') {
+      } else if (activePaymentMethod === 'online' || activePaymentMethod === 'emi') {
         try {
           const orderRes = await fetch('/api/orders/add', {
             method: 'POST', headers: getAuthHeaders(),
@@ -2358,7 +2397,7 @@ export default function CheckoutPage() {
               promotion_code_applied: appliedCoupon?.offer_code || null,
               promotion_discount_applied: appliedCoupon ? (orderSummary.discount || 0) : 0,
 
-              customer_comments: comments, payment_method: paymentMethod, payment_type: isKarnataka ? 'PayU' : paymentMode,
+              customer_comments: comments, payment_method: activePaymentMethod, payment_type: isKarnataka ? 'PayU' : paymentMode,
               order_status: 'payment_initialized',
               delivery_type: formData.deliveryType === 'store' ? 'store_pickup' : 'home',
               pickup_store: formData.deliveryType === 'store' ? formData.selectedStore : null,
@@ -2433,7 +2472,7 @@ export default function CheckoutPage() {
             return;
           }
 
-          let result = await handleOnlinePayment(paidTotal, paymentMethod === 'emi', order_number);
+          let result = await handleOnlinePayment(paidTotal, activePaymentMethod === 'emi', order_number);
           paymentId = result.paymentId; paymentStatus = result.status; paymentMode = result.mode;
         } catch (error) { toast.error(`Payment failed: ${error.message}`); setIsSubmitting(false); return; }
       }
@@ -2478,8 +2517,8 @@ export default function CheckoutPage() {
           promotion_code_applied: appliedCoupon?.offer_code || null,
           promotion_discount_applied: appliedCoupon ? (orderSummary.discount || 0) : 0,
 
-          customer_comments: comments, payment_method: paymentMethod, payment_type: paymentMode,
-          order_status: paymentMethod === 'pay_at_store' ? 'pending' : 'ordered',
+          customer_comments: comments, payment_method: activePaymentMethod, payment_type: paymentMode,
+          order_status: activePaymentMethod === 'pay_at_store' ? 'pending' : 'ordered',
           delivery_type: formData.deliveryType === 'store' ? 'store_pickup' : 'home',
           pickup_store: formData.deliveryType === 'store' ? formData.selectedStore : null,
           pickup_type: formData.deliveryType === 'store' ? formData.selectedStore : null,
@@ -2795,8 +2834,8 @@ export default function CheckoutPage() {
                 </div>
               )}
 
-              {/* Mobile-only quick payment CTA under address */}
-              <div className="lg:hidden mt-4">
+              {/* Quick payment CTA under address (hidden on mobile where sticky CTA is active) */}
+              <div className="hidden md:block lg:hidden mt-4">
                 <button
                   type="button"
                   onClick={handleSubmit}
@@ -2952,8 +2991,17 @@ export default function CheckoutPage() {
                 return (
                   <>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {[
-                        {
+                      {(() => {
+                        const cashOption = {
+                          value: 'Cash on Delivery', icon: (
+                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                            </svg>
+                          ),
+                          label: 'Cash on delivery',
+                          sub: formData.deliveryType === 'home' ? 'Pay when your order is delivered' : 'Pay when you pickup at store'
+                        };
+                        const onlineOption = {
                           value: 'online', icon: (
                             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
@@ -2961,24 +3009,21 @@ export default function CheckoutPage() {
                           ),
                           label: 'Online payment',
                           sub: 'UPI, Cards, Netbanking'
-                        },
-                        ...(formData.deliveryType === 'store' ? [{
-                          value: 'Cash on Delivery', icon: (
-                            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-                            </svg>
-                          ),
-                          label: 'Cash on delivery',
-                          sub: 'Pay when you pickup at store'
-                        }] : []),
-                        {
+                        };
+                        const emiOption = {
                           value: 'emi', icon: (
                             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                             </svg>
                           ), label: 'EMI options', sub: 'Easy EMI from leading banks'
-                        },
-                      ].map(opt => (
+                        };
+                        if (uniletCashOnly) return [cashOption];
+                        return [
+                          onlineOption,
+                          ...(formData.deliveryType === 'store' ? [cashOption] : []),
+                          emiOption,
+                        ];
+                      })().map(opt => (
                         <button
                           key={opt.value}
                           type="button"
@@ -2998,6 +3043,32 @@ export default function CheckoutPage() {
                         </button>
                       ))}
                     </div>
+                    {paymentMethod === 'emi' && (
+                      <div className="mt-3 rounded-xl border border-red-200 bg-red-50/60 px-4 py-3 text-xs text-gray-800 space-y-1.5">
+                        {finalTotal >= 3000 ? (
+                          <>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-gray-900">
+                                EMI starting from{' '}
+                                <span className="text-[#d72828]">
+                                  ₹{getStartingEmi(finalTotal).toLocaleString('en-IN')}/month
+                                </span>
+                              </span>
+                              <span className="text-[10px] font-semibold bg-white border border-red-200 text-red-700 px-2 py-0.5 rounded-full">
+                                Powered by Razorpay
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-gray-600">
+                              Supported on major Credit &amp; Debit Cards (HDFC, ICICI, SBI, Axis, RBL, Kotak). Choose your bank &amp; tenure on the Razorpay payment screen.
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-[11px] font-medium text-amber-800">
+                            EMI is available on orders of ₹3,000 and above. Please choose Online payment for this order.
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {paymentMethod === 'emi' && !isKarnataka && IS_RAZORPAY_TEST_MODE && (
                       <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 leading-relaxed">
                         <p className="font-semibold mb-1">Razorpay test mode — EMI testing</p>
@@ -3378,8 +3449,18 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* CTA button */}
-              <div className="px-5 pb-5">
+              {/* CTA button (hidden on mobile <768px where bottom sticky CTA is active) */}
+              <div
+                className={
+                  deliveryValidation.loading ||
+                  deliveryValidation.unavailableItems.length > 0 ||
+                  deliveryValidation.failed ||
+                  uniletDeliveryBlocked ||
+                  isPincodeUndeliverable
+                    ? "px-5 pb-4 md:pb-5"
+                    : "hidden md:block px-5 pb-5"
+                }
+              >
                 {deliveryValidation.loading && (
                   <p className="mb-2 text-xs text-gray-500 leading-relaxed">
                     Checking delivery availability for your selected location.
@@ -3411,7 +3492,7 @@ export default function CheckoutPage() {
                 <button
                   onClick={handleSubmit}
                   disabled={isSubmitting || loading || cartItems.length === 0 || hasPincodeMismatch || checkoutOrderBlocked || uniletDeliveryBlocked || isPincodeUndeliverable}
-                  className={`w-full h-12 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all
+                  className={`hidden md:flex w-full h-12 rounded-xl text-sm font-semibold items-center justify-center gap-2 transition-all
                     ${isSubmitting || loading || cartItems.length === 0 || hasPincodeMismatch || checkoutOrderBlocked || uniletDeliveryBlocked || isPincodeUndeliverable
                       ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                       : 'bg-red-600 text-white hover:bg-red-700 active:scale-[0.98]'}`}
@@ -3488,7 +3569,7 @@ export default function CheckoutPage() {
 
       {/* Mobile sticky CTA */}
       <div
-        className={`lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 pt-3 z-40 transition-transform duration-200 ${
+        className={`md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-4 pt-3 z-40 transition-transform duration-200 ${
           isKeyboardOpen ? 'translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
         }`}
         style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom, 12px))' }}
@@ -3514,9 +3595,9 @@ export default function CheckoutPage() {
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isSubmitting || loading || cartItems.length === 0 || checkoutOrderBlocked || hasPincodeMismatch || uniletDeliveryBlocked}
+            disabled={isSubmitting || loading || cartItems.length === 0 || checkoutOrderBlocked || hasPincodeMismatch || uniletDeliveryBlocked || isPincodeUndeliverable}
             className={`flex-1 max-w-[240px] h-11 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer ${
-              isSubmitting || loading || cartItems.length === 0 || checkoutOrderBlocked || hasPincodeMismatch || uniletDeliveryBlocked
+              isSubmitting || loading || cartItems.length === 0 || checkoutOrderBlocked || hasPincodeMismatch || uniletDeliveryBlocked || isPincodeUndeliverable
                 ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none'
                 : 'bg-[#d72828] text-white hover:bg-red-700 shadow-red-500/25'
             }`}

@@ -8,6 +8,11 @@ import {
   isValidPincode,
   getCityPincode,
 } from '@/lib/regionHelper';
+import {
+  hasAcceptedKarnatakaWos,
+  markAcceptedKarnatakaWos,
+  getKarnatakaWosIdentity,
+} from '@/lib/karnatakaWosTerms';
 
 const STORAGE_KEY = 'sathya_selected_region';
 const LOCATION_STORAGE_KEY = 'sathya_user_location';
@@ -183,6 +188,8 @@ export const RegionProvider = ({ children }) => {
   const [isDetecting, setIsDetecting] = useState(false);
   const [detectionError, setDetectionError] = useState(null);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [isKarnatakaWosModalOpen, setIsKarnatakaWosModalOpen] = useState(false);
+  const [pendingKarnatakaLocation, setPendingKarnatakaLocation] = useState(null);
 
   // Initialize region & location on mount
   useEffect(() => {
@@ -243,6 +250,99 @@ export const RegionProvider = ({ children }) => {
     }
   }, []);
 
+  const persistLocation = useCallback((targetRegion, locData) => {
+    setSelectedRegion(targetRegion);
+    setUserLocation(locData);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(targetRegion));
+      localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(locData));
+      localStorage.setItem(PROMPT_KEY, 'true');
+      syncLocationCookie(locData);
+    } catch {
+      // ignore storage quota errors
+    }
+    setDetectionError(null);
+  }, []);
+
+  /** If Karnataka and T&C not accepted → show modal; else apply immediately. */
+  const requestLocationChange = useCallback(
+    (targetRegion, locData, { closeRegionPicker = true } = {}) => {
+      if (!targetRegion || !locData) return false;
+
+      if (targetRegion.id === 'karnataka' && !hasAcceptedKarnatakaWos()) {
+        setPendingKarnatakaLocation({
+          matched: targetRegion,
+          locData,
+          revertOnCancel: false,
+        });
+        if (closeRegionPicker) setIsRegionModalOpen(false);
+        setIsKarnatakaWosModalOpen(true);
+        return false;
+      }
+
+      persistLocation(targetRegion, locData);
+      if (closeRegionPicker) setIsRegionModalOpen(false);
+      return true;
+    },
+    [persistLocation]
+  );
+
+  const acceptKarnatakaWosTerms = useCallback(() => {
+    // Bind acceptance to current identity (guest vs logged-in userId)
+    markAcceptedKarnatakaWos(getKarnatakaWosIdentity());
+    const pending = pendingKarnatakaLocation;
+    setIsKarnatakaWosModalOpen(false);
+    setPendingKarnatakaLocation(null);
+    if (pending?.matched && pending?.locData) {
+      persistLocation(pending.matched, pending.locData);
+      setIsRegionModalOpen(false);
+    }
+  }, [pendingKarnatakaLocation, persistLocation]);
+
+  const promptKarnatakaWosIfNeeded = useCallback(
+    ({ revertOnCancel = false } = {}) => {
+      if (hasAcceptedKarnatakaWos(getKarnatakaWosIdentity())) return false;
+      const regionId = userLocation?.region || selectedRegion?.id;
+      if (regionId !== 'karnataka') return false;
+      if (isKarnatakaWosModalOpen) return false;
+
+      const ka =
+        SOUTH_INDIAN_STATES.find((s) => s.id === 'karnataka') || selectedRegion;
+      setPendingKarnatakaLocation({
+        matched: ka,
+        locData: userLocation || {
+          pincode: ka.defaultPincode,
+          city: ka.defaultCity,
+          district: ka.defaultCity,
+          region: ka.id,
+          stateName: ka.name,
+          code: ka.code,
+        },
+        revertOnCancel,
+      });
+      setIsKarnatakaWosModalOpen(true);
+      return true;
+    },
+    [
+      userLocation,
+      selectedRegion,
+      isKarnatakaWosModalOpen,
+    ]
+  );
+
+  const cancelKarnatakaWosTerms = useCallback(() => {
+    const pending = pendingKarnatakaLocation;
+    setIsKarnatakaWosModalOpen(false);
+    setPendingKarnatakaLocation(null);
+
+    // Existing Karnataka session without prior acceptance → fall back to TN default
+    if (pending?.revertOnCancel) {
+      const tn = SOUTH_INDIAN_STATES[0];
+      persistLocation(tn, DEFAULT_LOCATION);
+    }
+    // Otherwise keep whatever location is already active (do not apply Karnataka)
+  }, [pendingKarnatakaLocation, persistLocation]);
+
   // Save selected region
   const selectRegion = useCallback((regionOrId, customCity = null, customPincode = null) => {
     let targetRegion = null;
@@ -272,21 +372,8 @@ export const RegionProvider = ({ children }) => {
       code: targetRegion.code,
     };
 
-    setSelectedRegion(targetRegion);
-    setUserLocation(locData);
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(targetRegion));
-      localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(locData));
-      localStorage.setItem(PROMPT_KEY, 'true');
-      syncLocationCookie(locData);
-    } catch {
-      // ignore storage quota errors
-    }
-
-    setIsRegionModalOpen(false);
-    setDetectionError(null);
-  }, []);
+    requestLocationChange(targetRegion, locData, { closeRegionPicker: true });
+  }, [requestLocationChange]);
 
   // Pincode submission resolver
   const setPincode = useCallback(async (pincode) => {
@@ -322,17 +409,8 @@ export const RegionProvider = ({ children }) => {
           code: matched.code,
         };
 
-        setSelectedRegion(matched);
-        setUserLocation(locData);
-
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(matched));
-          localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(locData));
-          localStorage.setItem(PROMPT_KEY, 'true');
-          syncLocationCookie(locData);
-        } catch { }
-
-        setIsRegionModalOpen(false);
+        // Karnataka without T&C → modal; still return true so callers treat input as handled
+        requestLocationChange(matched, locData, { closeRegionPicker: true });
         return true;
       } else {
         setDetectionError('Could not verify pincode. Please select your state.');
@@ -345,7 +423,7 @@ export const RegionProvider = ({ children }) => {
     } finally {
       setIsDetecting(false);
     }
-  }, []);
+  }, [requestLocationChange]);
 
   const openRegionModal = useCallback(() => {
     setDetectionError(null);
@@ -401,17 +479,7 @@ export const RegionProvider = ({ children }) => {
               code: matched.code,
             };
 
-            setSelectedRegion(matched);
-            setUserLocation(locData);
-
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(matched));
-              localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(locData));
-              localStorage.setItem(PROMPT_KEY, 'true');
-              syncLocationCookie(locData);
-            } catch { }
-
-            setIsRegionModalOpen(false);
+            requestLocationChange(matched, locData, { closeRegionPicker: true });
           } else {
             setDetectionError('Location detected outside covered South Indian states. Please select your state.');
           }
@@ -431,7 +499,33 @@ export const RegionProvider = ({ children }) => {
       },
       { timeout: 8000, enableHighAccuracy: false }
     );
-  }, []);
+  }, [requestLocationChange]);
+
+  // Existing Karnataka location without acceptance for THIS identity → prompt
+  useEffect(() => {
+    if (!isInitialized) return;
+    promptKarnatakaWosIfNeeded({ revertOnCancel: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once after init
+  }, [isInitialized]);
+
+  // Login / logout changes identity — guest accept must not skip for a new account
+  useEffect(() => {
+    if (!isInitialized) return;
+
+    const onAuthChanged = () => {
+      // Slight delay so token / sathya_user are written before we read identity
+      setTimeout(() => {
+        promptKarnatakaWosIfNeeded({ revertOnCancel: false });
+      }, 50);
+    };
+
+    window.addEventListener('auth-changed', onAuthChanged);
+    window.addEventListener('storage', onAuthChanged);
+    return () => {
+      window.removeEventListener('auth-changed', onAuthChanged);
+      window.removeEventListener('storage', onAuthChanged);
+    };
+  }, [isInitialized, promptKarnatakaWosIfNeeded]);
 
   return (
     <RegionContext.Provider
@@ -448,12 +542,16 @@ export const RegionProvider = ({ children }) => {
         isDetecting,
         detectionError,
         isInitialized,
+        isKarnatakaWosModalOpen,
+        pendingKarnatakaLocation,
         openRegionModal,
         closeRegionModal,
         selectRegion,
         setPincode,
         detectLocation,
         setDetectionError,
+        acceptKarnatakaWosTerms,
+        cancelKarnatakaWosTerms,
       }}
     >
       {children}

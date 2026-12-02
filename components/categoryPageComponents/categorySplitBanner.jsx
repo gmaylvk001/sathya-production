@@ -34,16 +34,21 @@ export default function CategorySplitBanner({ config }) {
   if (bannerCount === 1 || banners.length === 1) {
     const banner = banners[0];
     return (
-      <div className="w-full mb-6">
+      <div className="w-full max-w-full overflow-hidden mb-6">
         <BannerLink href={banner.url}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={banner.image}
-            alt="Banner"
-            loading="lazy"
-            decoding="async"
-            className="w-full h-auto object-cover"
-          />
+          <picture className="block w-full">
+            {banner.mobileImage && (
+              <source media="(max-width: 767px)" srcSet={banner.mobileImage} />
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={banner.image}
+              alt="Banner"
+              loading="lazy"
+              decoding="async"
+              className="block w-full h-auto max-w-full object-contain md:object-cover"
+            />
+          </picture>
         </BannerLink>
       </div>
     );

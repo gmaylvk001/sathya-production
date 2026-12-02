@@ -76,8 +76,6 @@ export default function StorefrontProductCard({
   const isOutOfStock = qty <= 0 || rawStatus === "Out of Stock" || rawStatus === "outofstock";
   const isInStock = !isOutOfStock && qty > 0;
   const inStock = isInStock;
-  const isOnlineInStock = isInStock && qty >= 10;
-  const isStoreOnly = isInStock && qty > 0 && qty < 10;
 
   const ratingValue = Number(
     product.avgRating || product.rating || product.average_rating || 0
@@ -223,19 +221,9 @@ export default function StorefrontProductCard({
           priceClass={compactMobile ? "text-[13px] sm:text-base" : "text-sm sm:text-base"}
         />
 
-        {/* Stock Row */}
+        {/* Stock Row — any qty > 0 shows In Stock (no low-qty Sold Out Online on cards) */}
         <div className="flex items-center gap-1 mt-0.5 mb-1.5">
-          {isStoreOnly ? (
-            <>
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0" />
-              <span className="text-[10px] sm:text-xs font-semibold text-amber-700">
-                Sold Out Online
-              </span>
-              <span className="text-[9px] sm:text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200/70 flex-shrink-0">
-                In Store
-              </span>
-            </>
-          ) : isOnlineInStock ? (
+          {isInStock ? (
             <>
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
               <span className="text-[10px] sm:text-xs font-medium text-emerald-600">
@@ -258,19 +246,6 @@ export default function StorefrontProductCard({
         >
           {isOutOfStock ? (
             <AvailableInStoreNotice variant="card" />
-          ) : isStoreOnly ? (
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className={`w-full text-xs font-bold bg-gray-100 border border-gray-300 text-gray-500 cursor-not-allowed rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-none select-none ${compactMobile
-                  ? "!py-0 !mr-0 h-[32px] sm:h-auto min-h-[32px] whitespace-nowrap"
-                  : "py-1.5 min-h-[32px]"
-                }`}
-              title="Sold Out Online - Available in Store"
-            >
-              <span>Sold Out Online</span>
-            </button>
           ) : (
             <ProductAddtoCart
               productId={product._id}

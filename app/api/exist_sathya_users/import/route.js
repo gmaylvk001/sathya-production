@@ -4,7 +4,32 @@ import dbConnect from "@/lib/db";
 import { parseExistUserSheetDate, readExistUserSheetRows } from "@/lib/existUserSheetDates";
 import ExistSathyaUser, { ensureExistSathyaUserIndexes } from "@/models/ExistSathyaUser";
 import ExistSathyaUserSkipped from "@/models/ExistSathyaUserSkipped";
+import User from "@/models/User";
 import { invalidateExistUsersCache } from "@/lib/existSathyaUsersList";
+
+// Sheet exist_ids that already appear on live Users (ecom_users_infos.exist_id).
+async function loadLiveExistIdSet(sheetExistIds) {
+  const liveExistIds = new Set();
+  const unique = [...new Set((sheetExistIds || []).map(normalizeExistIdKey).filter(Boolean))];
+  if (!unique.length) return liveExistIds;
+
+  const lookupValues = [];
+  for (const id of unique) {
+    lookupValues.push(id);
+    lookupValues.push(`${id}.0`);
+  }
+
+  const chunkSize = 4000;
+  for (let i = 0; i < lookupValues.length; i += chunkSize) {
+    const chunk = lookupValues.slice(i, i + chunkSize);
+    const hits = await User.find({ exist_id: { $in: chunk } }, { exist_id: 1 }).lean();
+    for (const hit of hits) {
+      const normalized = normalizeExistIdKey(hit.exist_id);
+      if (normalized) liveExistIds.add(normalized);
+    }
+  }
+  return liveExistIds;
+}
 
 function emptyToNull(value) {
   if (value === undefined || value === null || String(value).trim() === "") {
@@ -184,6 +209,7 @@ export async function POST(req) {
     let skippedCount = 0;
     let skippedExistingCount = 0;
     let skippedExistIdCount = 0;
+    let skippedLiveExistIdCount = 0;
     const errors = [];
     const skippedEmails = [];
     const skippedUsers = [];
@@ -233,6 +259,10 @@ export async function POST(req) {
         pairToExistId.set(pair, String(user.exist_id).trim());
       }
     }
+    const sheetExistIds = rows
+      .map((row) => normalizeExistIdKey(getCell(row, ["exist_id", "id"])))
+      .filter(Boolean);
+    const liveExistIds = await loadLiveExistIdSet(sheetExistIds);
     const existIdsInFile = new Set();
     const dateUpdates = [];
     let datesUpdatedCount = 0;
@@ -288,6 +318,14 @@ export async function POST(req) {
           readUserDates(row)
         );
         skippedExistIdCount += 1;
+        continue;
+      }
+
+      // Already in live Users (ecom_users_infos.exist_id) → do not insert into Exist Users.
+      if (existId && liveExistIds.has(existId)) {
+        skippedLiveExistIdCount += 1;
+        skippedCount += 1;
+        queueSkippedUser(existId, "existing exist_id in Users", email, phone);
         continue;
       }
 
@@ -424,12 +462,13 @@ export async function POST(req) {
     invalidateExistUsersCache();
     return NextResponse.json({
       success: true,
-      message: `Import completed. Added ${addedCount}, dates updated ${datesUpdatedCount}, skipped existing exist_id ${skippedExistIdCount}, skipped existing email and phone ${skippedExistingCount}, other skipped ${skippedCount - skippedExistingCount}.`,
+      message: `Import completed. Added ${addedCount}, dates updated ${datesUpdatedCount}, skipped existing exist_id ${skippedExistIdCount}, skipped live Users exist_id ${skippedLiveExistIdCount}, skipped existing email and phone ${skippedExistingCount}, other skipped ${Math.max(0, skippedCount - skippedExistingCount - skippedLiveExistIdCount)}.`,
       addedCount,
       datesUpdatedCount,
       skippedCount,
       skippedExistingCount,
       skippedExistIdCount,
+      skippedLiveExistIdCount,
       skippedSavedCount,
       skippedEmails,
       errors,
