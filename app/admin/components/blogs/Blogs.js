@@ -120,7 +120,7 @@ export default function Blogs() {
   const handleExcelUpload = async (e) => {
     e.preventDefault();
     if (!excelFile) {
-      alert("Please select an Excel or CSV file");
+      alert("Please select an Excel, CSV, or JSON file");
       return;
     }
     const fd = new FormData();
@@ -179,7 +179,7 @@ export default function Blogs() {
   const handleFaqUpload = async (e) => {
     e.preventDefault();
     if (!faqFile) {
-      alert("Please select an FAQ CSV or Excel file");
+      alert("Please select an FAQ CSV, Excel, or JSON file");
       return;
     }
     const fd = new FormData();
@@ -657,7 +657,7 @@ export default function Blogs() {
                 }}
                 className="border px-3 py-1.5 rounded bg-white text-gray-700 hover:bg-gray-50 flex items-center gap-1 text-sm font-medium"
               >
-                <Icon icon="vscode-icons:file-type-excel" className="text-base" /> Bulk Upload (Excel/CSV)
+                <Icon icon="vscode-icons:file-type-excel" className="text-base" /> Bulk Upload (Excel/CSV/JSON)
               </button>
               <button
                 onClick={() => {
@@ -675,7 +675,7 @@ export default function Blogs() {
                 }}
                 className="border px-3 py-1.5 rounded bg-white text-gray-700 hover:bg-gray-50 flex items-center gap-1 text-sm font-medium"
               >
-                <Icon icon="fluent:chat-help-24-filled" className="text-base text-purple-600" /> Upload FAQs (CSV)
+                <Icon icon="fluent:chat-help-24-filled" className="text-base text-purple-600" /> Upload FAQs (CSV/JSON)
               </button>
               <a
                 href="/admin/blogs-faq"
@@ -1224,7 +1224,7 @@ export default function Blogs() {
             <div className="flex justify-between items-center pb-3 border-b">
               <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
                 <Icon icon="vscode-icons:file-type-excel" className="text-2xl" />
-                Bulk Upload Blogs (Excel / CSV)
+                Bulk Upload Blogs (Excel / CSV / JSON)
               </h3>
               <button
                 onClick={() => setShowExcelModal(false)}
@@ -1239,15 +1239,16 @@ export default function Blogs() {
                 <p className="font-semibold">Format notes:</p>
                 <p>• Compatible with Sathya Stores SQL table schema (title, slug, banner_image, featured_image, short_description, description, author, reading_time, publish_date, views, category, status, etc.).</p>
                 <p>• Image filenames will automatically be prefixed with <code className="bg-blue-100 px-1 rounded">/uploads/blogs/</code>.</p>
+                <p>• JSON: array of objects, or <code className="bg-blue-100 px-1 rounded">{`{"blogs":[...]}`}</code> / <code className="bg-blue-100 px-1 rounded">{`{"data":[...]}`}</code>.</p>
               </div>
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Select .xlsx, .xls, or .csv file:
+                  Select .xlsx, .xls, .csv, or .json file:
                 </label>
                 <input
                   type="file"
-                  accept=".xlsx, .xls, .csv"
+                  accept=".xlsx,.xls,.csv,.json,application/json"
                   onChange={(e) => setExcelFile(e.target.files?.[0] || null)}
                   className="w-full text-sm border rounded p-2 focus:outline-none"
                   required
@@ -1390,7 +1391,7 @@ export default function Blogs() {
             <div className="flex justify-between items-center pb-3 border-b">
               <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
                 <Icon icon="fluent:chat-help-24-filled" className="text-2xl text-purple-600" />
-                Upload Blog FAQs (CSV / Excel)
+                Upload Blog FAQs (CSV / Excel / JSON)
               </h3>
               <button
                 onClick={() => setShowFaqModal(false)}
@@ -1405,15 +1406,16 @@ export default function Blogs() {
                 <p className="font-semibold">SQL Foreign Key Matching:</p>
                 <p>• Matches each FAQ row using <code className="bg-purple-100 px-1 rounded font-bold">exist id</code> to the blog's existing SQL ID (existId) or slug.</p>
                 <p>• Supported SQL columns: <code className="bg-purple-100 px-1 rounded font-bold">id</code>, <code className="bg-purple-100 px-1 rounded font-bold">exist id</code> (or blog_id), <code className="bg-purple-100 px-1 rounded font-bold">question</code>, <code className="bg-purple-100 px-1 rounded font-bold">answer</code>, <code className="bg-purple-100 px-1 rounded">timestamp</code>.</p>
+                <p>• JSON: array of objects, or <code className="bg-purple-100 px-1 rounded">{`{"faqs":[...]}`}</code> with <code className="bg-purple-100 px-1 rounded">exist_id</code> / <code className="bg-purple-100 px-1 rounded">question</code> / <code className="bg-purple-100 px-1 rounded">answer</code>.</p>
               </div>
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Select FAQs file (.csv, .xlsx, .xls, or MySQL TSV dump):
+                  Select FAQs file (.csv, .xlsx, .xls, .json, or MySQL TSV dump):
                 </label>
                 <input
                   type="file"
-                  accept=".csv,.xlsx,.xls,.tsv,.txt"
+                  accept=".csv,.xlsx,.xls,.tsv,.txt,.json,application/json"
                   onChange={(e) => setFaqFile(e.target.files?.[0] || null)}
                   className="w-full text-sm border rounded p-2 focus:outline-none"
                   required
