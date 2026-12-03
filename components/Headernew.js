@@ -2717,7 +2717,7 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
           <div className={`${previewViewport === "mobile" ? "flex" : "sm:hidden flex"} items-center justify-between w-full max-w-full min-w-0 relative gap-1.5`}>
             <div className="flex items-center gap-1.5 flex-shrink-0 min-w-0">
               <Link href="/" aria-label="SATHYA Store Homepage" className={`p-0.5 rounded-lg flex-shrink-0 ${currentBannerUrl ? "bg-transparent" : ""}`}>
-                <img src={effectiveHeaderConfig?.logo?.url || "/uploads/sathya-header-logo.webp"} alt="SATHYA Store Logo" width={100} height={40} className="h-8 w-auto object-contain" />
+                <img src={effectiveHeaderConfig?.logo?.url || "/uploads/sathya-header-logo.webp"} alt="SATHYA Store Logo" width={100} height={40} decoding="async" className="h-8 w-auto object-contain" />
               </Link>
               {effectiveHeaderConfig?.main?.show?.deliver_to !== false && (
                 <button

@@ -86,6 +86,8 @@ export default function CategoryWhyBuyReasons({ config }) {
                     <img
                       src={item.icon}
                       alt={item.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-8 h-8 object-contain"
                     />
                   ) : (

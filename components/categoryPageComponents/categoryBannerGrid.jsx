@@ -72,6 +72,8 @@ function BannerTile({ banner, className = "" }) {
       <img
         src={banner.image}
         alt=""
+        loading="lazy"
+        decoding="async"
         onLoad={handleLoad}
         style={
           displaySize
