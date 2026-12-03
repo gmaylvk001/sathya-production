@@ -33,6 +33,38 @@ function parseRawFaqTsvDump(text) {
   return rows.length > 0 ? rows : null;
 }
 
+/** Parse JSON upload: array, or { faqs|data|items|records: [...] } */
+function parseJsonFaqRows(text, fileName = "") {
+  const trimmed = String(text || "").replace(/^\uFEFF/, "").trim();
+  if (!trimmed) return null;
+  const looksJson =
+    /\.json$/i.test(fileName) ||
+    trimmed.startsWith("[") ||
+    trimmed.startsWith("{");
+  if (!looksJson) return null;
+
+  let parsed;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    throw new Error("Invalid JSON file. Expected a JSON array of FAQ objects.");
+  }
+
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === "object") {
+    const nested =
+      parsed.faqs ||
+      parsed.data ||
+      parsed.items ||
+      parsed.records ||
+      parsed.rows;
+    if (Array.isArray(nested)) return nested;
+  }
+  throw new Error(
+    'JSON must be an array of objects, or { "faqs": [ ... ] } / { "data": [ ... ] }.'
+  );
+}
+
 export async function POST(req) {
   try {
     await dbConnect();
@@ -48,26 +80,47 @@ export async function POST(req) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const fileName = file.name || "";
     let rows = [];
 
-    // 1. Try text-based TSV / MySQL dump
     const asText = buffer.toString("utf8");
-    const tsvRows = parseRawFaqTsvDump(asText);
 
-    if (tsvRows && tsvRows.length > 0) {
-      rows = tsvRows;
-    } else {
-      // 2. Try Excel / CSV with headers
-      const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true });
-      const firstSheetName = workbook.SheetNames[0];
-      if (!firstSheetName) {
+    // 1. JSON first
+    let parsedAsJson = false;
+    try {
+      const jsonRows = parseJsonFaqRows(asText, fileName);
+      if (jsonRows !== null) {
+        rows = jsonRows;
+        parsedAsJson = true;
+      }
+    } catch (jsonErr) {
+      if (/\.json$/i.test(fileName)) {
         return NextResponse.json(
-          { success: false, error: "Spreadsheet sheet is empty" },
+          { success: false, error: jsonErr.message || "Invalid JSON file" },
           { status: 400 }
         );
       }
-      const sheet = workbook.Sheets[firstSheetName];
-      rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+    }
+
+    if (!parsedAsJson && !rows.length) {
+      // 2. Try text-based TSV / MySQL dump
+      const tsvRows = parseRawFaqTsvDump(asText);
+
+      if (tsvRows && tsvRows.length > 0) {
+        rows = tsvRows;
+      } else {
+        // 3. Try Excel / CSV with headers
+        const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true });
+        const firstSheetName = workbook.SheetNames[0];
+        if (!firstSheetName) {
+          return NextResponse.json(
+            { success: false, error: "Spreadsheet sheet is empty" },
+            { status: 400 }
+          );
+        }
+        const sheet = workbook.Sheets[firstSheetName];
+        rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+      }
     }
 
     if (!rows || rows.length === 0) {

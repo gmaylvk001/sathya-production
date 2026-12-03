@@ -275,7 +275,7 @@ export default function TrendingVideoSection({ config }) {
               scrolling="no"
               allow="autoplay; encrypted-media; picture-in-picture"
               allowFullScreen
-              loading={isFirstPage ? "eager" : "lazy"}
+              loading="lazy"
             />
           ) : (
             <div className="p-4 text-center text-gray-400 text-sm flex flex-col items-center justify-center h-full gap-2 bg-gray-50">

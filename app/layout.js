@@ -74,7 +74,7 @@ export default async function RootLayout({ children }) {
         {/* Unified Non-Blocking Analytics & Tracking Loader (GTM, Adtarbo, GA4) */}
         <Script
           id="sathya-unified-tracking"
-          strategy="afterInteractive"
+          strategy="lazyOnload"
           dangerouslySetInnerHTML={{
             __html: `
               (function() {

@@ -356,7 +356,7 @@ export default function BlogFaqComponent() {
               }}
               className="border px-3 py-1.5 rounded bg-white text-gray-700 hover:bg-gray-50 flex items-center gap-1 text-sm font-medium"
             >
-              <Icon icon="fluent:chat-help-24-filled" className="text-base text-purple-600" /> Bulk Upload (CSV)
+              <Icon icon="fluent:chat-help-24-filled" className="text-base text-purple-600" /> Bulk Upload (CSV/JSON)
             </button>
 
             {/* New FAQ Button */}
@@ -404,7 +404,7 @@ export default function BlogFaqComponent() {
             ) : currentItems.length === 0 ? (
               <tr>
                 <td colSpan="7" className="text-center py-8 text-gray-400">
-                  No FAQs found in blogs_faq table. Upload a CSV or create one.
+                  No FAQs found in blogs_faq table. Upload a CSV/JSON or create one.
                 </td>
               </tr>
             ) : (
@@ -753,16 +753,17 @@ export default function BlogFaqComponent() {
                 <p className="font-semibold">SQL Foreign Key Matching:</p>
                 <p>• Matches each FAQ row using <code className="bg-purple-100 px-1 rounded font-bold">exist id</code> to the blog's SQL ID or slug.</p>
                 <p>• Supported SQL columns: <code className="bg-purple-100 px-1 rounded font-bold">id</code>, <code className="bg-purple-100 px-1 rounded font-bold">exist id</code>, <code className="bg-purple-100 px-1 rounded font-bold">question</code>, <code className="bg-purple-100 px-1 rounded font-bold">answer</code>, <code className="bg-purple-100 px-1 rounded">timestamp</code>.</p>
+                <p>• JSON: array of objects, or <code className="bg-purple-100 px-1 rounded">{`{"faqs":[...]}`}</code> with <code className="bg-purple-100 px-1 rounded">exist_id</code> / <code className="bg-purple-100 px-1 rounded">question</code> / <code className="bg-purple-100 px-1 rounded">answer</code>.</p>
 
               </div>
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Select FAQs file (.csv, .xlsx, .xls, or MySQL TSV dump):
+                  Select FAQs file (.csv, .xlsx, .xls, .json, or MySQL TSV dump):
                 </label>
                 <input
                   type="file"
-                  accept=".csv,.xlsx,.xls,.tsv,.txt"
+                  accept=".csv,.xlsx,.xls,.tsv,.txt,.json,application/json"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
                   className="w-full text-sm border rounded p-2 focus:outline-none"
                   required
