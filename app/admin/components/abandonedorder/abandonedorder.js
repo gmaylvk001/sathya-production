@@ -6,6 +6,19 @@ import DateRangePicker from "@/components/DateRangePicker";
 import OrderSourceCounts from "@/app/admin/components/OrderSourceCounts";
 import "react-toastify/dist/ReactToastify.css";
 
+/** Compact page list with ellipses so many pages do not overflow the card. */
+function getPageItems(currentOneBased, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const items = [1];
+  const start = Math.max(2, currentOneBased - 1);
+  const end = Math.min(total - 1, currentOneBased + 1);
+  if (start > 2) items.push("left-ellipsis");
+  for (let i = start; i <= end; i += 1) items.push(i);
+  if (end < total - 1) items.push("right-ellipsis");
+  items.push(total);
+  return items;
+}
+
 const OrdersTable_abon = () => {
   const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -386,7 +399,7 @@ const OrdersTable_abon = () => {
       {isLoading ? (
         <p>Loading order...</p>
       ) : (
-        <div className="bg-white shadow-md rounded-lg p-5 h-auto overflow-x-auto border border-gray-200">
+        <div className="bg-white shadow-md rounded-lg p-5 h-auto border border-gray-200 w-full max-w-full">
           {/* 🔍 Filters */}
           <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-end mb-4">
             {/* Search */}
@@ -461,8 +474,8 @@ const OrdersTable_abon = () => {
           </div>
 
           {/* 📋 Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full border border-gray-300">
+          <div className="w-full max-w-full overflow-x-auto">
+            <table className="min-w-full w-full border border-gray-300">
               <thead>
                 <tr className="bg-gray-200">
                   <th className="p-2">Action</th>
@@ -582,8 +595,8 @@ const OrdersTable_abon = () => {
           </div>
 
           {/* Pagination */}
-          <div className="flex justify-between items-center mt-6 flex-wrap gap-3">
-            <div className="text-sm text-gray-600">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mt-6 gap-3 w-full max-w-full">
+            <div className="text-sm text-gray-600 shrink-0">
               Showing{" "}
               {filtered.length === 0
                 ? 0
@@ -596,34 +609,58 @@ const OrdersTable_abon = () => {
               of {filtered.length} entries
             </div>
 
-            <div className="flex items-center space-x-1">
-              <button
-                onClick={() => paginate(currentPage - 1)}
-                disabled={currentPage === 0}
-                className="px-3 py-1.5 border rounded-md"
-              >
-                «
-              </button>
-              {Array.from({ length: pageCount }, (_, i) => (
+            {pageCount > 1 ? (
+              <div className="flex flex-wrap items-center gap-1 max-w-full">
                 <button
-                  key={i}
-                  onClick={() => paginate(i)}
-                  className={`px-3 py-1.5 border rounded-md ${currentPage === i
-                    ? "bg-red-500 text-white"
-                    : "bg-white"
-                    }`}
+                  type="button"
+                  onClick={() => paginate(currentPage - 1)}
+                  disabled={currentPage === 0}
+                  className={`px-3 py-1.5 border border-gray-300 rounded-md ${
+                    currentPage === 0
+                      ? "text-gray-400 cursor-not-allowed"
+                      : "text-black bg-white hover:bg-gray-100"
+                  }`}
+                  aria-label="Previous page"
                 >
-                  {i + 1}
+                  «
                 </button>
-              ))}
-              <button
-                onClick={() => paginate(currentPage + 1)}
-                disabled={currentPage === pageCount - 1 || pageCount === 0}
-                className="px-3 py-1.5 border rounded-md"
-              >
-                »
-              </button>
-            </div>
+                {getPageItems(currentPage + 1, pageCount).map((item) =>
+                  typeof item === "number" ? (
+                    <button
+                      type="button"
+                      key={item}
+                      onClick={() => paginate(item - 1)}
+                      className={`min-w-[2.25rem] px-2.5 py-1.5 border border-gray-300 rounded-md ${
+                        currentPage + 1 === item
+                          ? "bg-red-500 text-white"
+                          : "text-black bg-white hover:bg-gray-100"
+                      }`}
+                      aria-label={`Page ${item}`}
+                      aria-current={currentPage + 1 === item ? "page" : undefined}
+                    >
+                      {item}
+                    </button>
+                  ) : (
+                    <span key={item} className="px-2 text-gray-500 select-none">
+                      …
+                    </span>
+                  )
+                )}
+                <button
+                  type="button"
+                  onClick={() => paginate(currentPage + 1)}
+                  disabled={currentPage === pageCount - 1 || pageCount === 0}
+                  className={`px-3 py-1.5 border border-gray-300 rounded-md ${
+                    currentPage === pageCount - 1 || pageCount === 0
+                      ? "text-gray-400 cursor-not-allowed"
+                      : "text-black bg-white hover:bg-gray-100"
+                  }`}
+                  aria-label="Next page"
+                >
+                  »
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

@@ -1968,12 +1968,38 @@ export default function CheckoutPage() {
     };
   };
 
+  const getCartCategoryHints = () => {
+    const hints = [];
+    for (const item of cartItems || []) {
+      [
+        item.sub_category_new_name,
+        item.product_type,
+        item.categoryName,
+        item.category_name,
+        item.category_new,
+        item.category,
+        item.sub_category,
+        item.name,
+        item.product_name,
+      ].forEach((v) => {
+        const s = String(v || "").trim();
+        if (s) hints.push(s);
+      });
+    }
+    return Array.from(new Set(hints));
+  };
+
   const createRazorpayOrder = async (amount, orderNumber) => {
+    const product_ids = (cartItems || [])
+      .map((item) => resolveCartProductId(item))
+      .filter(Boolean);
     const res = await fetch('/api/create-razorpay-order', {
       method: 'POST', headers: getAuthHeaders(),
       body: JSON.stringify({
         amount: Math.round(amount * 100),
         order_number: orderNumber || undefined,
+        product_ids,
+        categories: getCartCategoryHints(),
       }),
     });
     return await res.json();
@@ -1996,6 +2022,7 @@ export default function CheckoutPage() {
       throw new Error(errMsg);
     }
     const { order } = orderResponse;
+    const appliedOfferId = orderResponse.applied_offer_id || null;
     return new Promise((resolve, reject) => {
       const options = {
         key: RAZORPAY_KEY || process.env.NEXT_PUBLIC_RAZORPAY_TEST_KEY,
@@ -2026,6 +2053,11 @@ export default function CheckoutPage() {
         theme: { color: '#dc2626' },
         modal: { ondismiss: () => { setIsSubmitting(false); reject(new Error('Payment window closed')); } },
       };
+
+      // Only show/apply the category-matched Razorpay offer (not title-based).
+      if (appliedOfferId) {
+        options.offers = [appliedOfferId];
+      }
 
       if (isEmi) {
         if (IS_RAZORPAY_TEST_MODE) {

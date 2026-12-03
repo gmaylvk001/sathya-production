@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import OwnerProduct from "@/models/OwnerProduct";
-import { isUniletProductAvailabilityShowEnabled } from "@/lib/runtimeEnv";
+import {
+  isUniletProductAvailabilityShowEnabled,
+  isUniletProductCardHideAvailabilityShowEnabled,
+} from "@/lib/runtimeEnv";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -21,7 +24,9 @@ function normalizeCodes(input) {
  */
 export async function POST(req) {
   try {
-    const enabled = isUniletProductAvailabilityShowEnabled();
+    const showEnabled = isUniletProductAvailabilityShowEnabled();
+    const hideEnabled = isUniletProductCardHideAvailabilityShowEnabled();
+    const enabled = showEnabled || hideEnabled;
     if (!enabled) {
       return NextResponse.json(
         { success: true, enabled: false, exists: {} },

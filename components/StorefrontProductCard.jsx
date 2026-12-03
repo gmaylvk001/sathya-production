@@ -32,6 +32,7 @@ export default function StorefrontProductCard({
     "";
   const {
     active: uniletAvailabilityActive,
+    hideUnavailable: uniletHideUnavailable,
     available: uniletDeliveryAvailable,
     loading: uniletAvailabilityLoading,
   } = useUniletCollectionAvailability(ownerItemCode);
@@ -39,6 +40,11 @@ export default function StorefrontProductCard({
     uniletAvailabilityActive && !uniletAvailabilityLoading;
   const uniletNotAvailable =
     uniletAvailabilityActive && uniletDeliveryAvailable === false;
+  // Safety net: API already filters when hide is On; still hide confirmed Not Available cards.
+  const shouldHideUniletUnavailableCard =
+    uniletHideUnavailable &&
+    !uniletAvailabilityLoading &&
+    uniletDeliveryAvailable === false;
 
   if (!product) return null;
 
@@ -148,6 +154,8 @@ export default function StorefrontProductCard({
       onProductClick(product);
     }
   };
+
+  if (shouldHideUniletUnavailableCard) return null;
 
   return (
     <div
