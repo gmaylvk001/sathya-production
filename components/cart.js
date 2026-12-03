@@ -504,8 +504,8 @@ export default function CartComponent() {
     } catch {}
   }, []);
 
-  // Coupon feature toggle state (shared)
-  const [couponFeatureEnabled, setCouponFeatureEnabled] = useState(true);
+  // Coupon feature toggle state (shared) — hidden on cart by default
+  const [couponFeatureEnabled, setCouponFeatureEnabled] = useState(false);
   const [hasActiveOfferProduct, setHasActiveOfferProduct] = useState(false);
 
   // New: active offer codes now store objects: { code, percentage, fixed_price }
@@ -692,18 +692,16 @@ export default function CartComponent() {
     return () => window.removeEventListener('storage', onStorage);
   }, [cartData, updateCartCount]);
 
-  // Initialize coupon feature toggle and subscribe to BroadcastChannel
+  // Keep coupon code UI hidden on cart (can re-enable later via localStorage/BroadcastChannel).
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('couponFeatureEnabled');
-      setCouponFeatureEnabled(saved === null ? true : JSON.parse(saved));
-    } catch {
-      setCouponFeatureEnabled(true);
-    }
+      localStorage.setItem("couponFeatureEnabled", "false");
+    } catch {}
+    setCouponFeatureEnabled(false);
 
     let bc;
-    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-      bc = new BroadcastChannel('couponFeature');
+    if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+      bc = new BroadcastChannel("couponFeature");
       bc.onmessage = (ev) => setCouponFeatureEnabled(Boolean(ev.data));
     }
     return () => {

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import { getAuthUserId } from "@/lib/authRequest";
 import { findRelatedOrders } from "@/lib/orderPayment";
+import { resolveRazorpayOfferForCart } from "@/lib/razorpayCategoryOffers";
 
 const razorpay = new Razorpay({
   key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY || process.env.NEXT_PUBLIC_RAZORPAY_TEST_KEY,
@@ -17,7 +18,13 @@ export async function POST(req) {
     }
 
     const body = await req.json();
-    const { order_number, amount } = body;
+    const {
+      order_number,
+      amount,
+      offer_id: clientOfferId,
+      product_ids: productIds = [],
+      categories: categoryHints = [],
+    } = body;
 
     let amountPaise = null;
 
@@ -54,6 +61,34 @@ export async function POST(req) {
       );
     }
 
+    const amountRupees = amountPaise / 100;
+
+    // Resolve category → offer_id from admin mappings (title is ignored).
+    // Explicit client offer_id wins only if it looks valid; otherwise use mapping.
+    let resolvedOfferId = null;
+    let offerMeta = null;
+    const explicit = String(clientOfferId || "").trim();
+    if (explicit) {
+      if (!/^offer_[A-Za-z0-9]+$/.test(explicit)) {
+        return NextResponse.json(
+          {
+            error:
+              "Invalid offer_id. Use a Razorpay Dashboard id like offer_xxx, or omit it.",
+          },
+          { status: 400 }
+        );
+      }
+      resolvedOfferId = explicit;
+    } else {
+      const resolved = await resolveRazorpayOfferForCart({
+        productIds: Array.isArray(productIds) ? productIds : [],
+        categoryHints: Array.isArray(categoryHints) ? categoryHints : [],
+        amountRupees,
+      });
+      resolvedOfferId = resolved.offer_id || null;
+      offerMeta = resolved.matched || null;
+    }
+
     const options = {
       amount: amountPaise,
       currency: "INR",
@@ -64,9 +99,24 @@ export async function POST(req) {
       },
     };
 
+    if (resolvedOfferId) {
+      options.offer_id = resolvedOfferId;
+      options.notes.offer_id = resolvedOfferId;
+      if (offerMeta?.category) {
+        options.notes.offer_category = String(offerMeta.category);
+      }
+    }
+
     const order = await razorpay.orders.create(options);
 
-    return NextResponse.json({ order }, { status: 200 });
+    return NextResponse.json(
+      {
+        order,
+        applied_offer_id: resolvedOfferId,
+        applied_offer: offerMeta,
+      },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("Razorpay order creation error:", error);
     return NextResponse.json(
