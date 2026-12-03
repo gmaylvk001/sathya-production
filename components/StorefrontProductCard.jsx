@@ -15,6 +15,7 @@ import { BankOffersModal } from "@/components/ProductOffersSection";
 import { getDiscountInfo } from "@/lib/discountHelper";
 import { isMovementAllowed as checkMovementAllowed } from "@/lib/addCartConfig";
 import AvailableInStoreNotice from "@/components/product/AvailableInStoreNotice";
+import useUniletCollectionAvailability from "@/hooks/useUniletCollectionAvailability";
 
 export default function StorefrontProductCard({
   product,
@@ -24,6 +25,20 @@ export default function StorefrontProductCard({
   compactMobile = true,
 }) {
   const [imgLoaded, setImgLoaded] = useState(false);
+  const ownerItemCode =
+    product?.item_code ||
+    product?.product_item_code ||
+    product?.rawProduct?.item_code ||
+    "";
+  const {
+    active: uniletAvailabilityActive,
+    available: uniletDeliveryAvailable,
+    loading: uniletAvailabilityLoading,
+  } = useUniletCollectionAvailability(ownerItemCode);
+  const showUniletAvailabilityLabel =
+    uniletAvailabilityActive && !uniletAvailabilityLoading;
+  const uniletNotAvailable =
+    uniletAvailabilityActive && uniletDeliveryAvailable === false;
 
   if (!product) return null;
 
@@ -221,23 +236,36 @@ export default function StorefrontProductCard({
           priceClass={compactMobile ? "text-[13px] sm:text-base" : "text-sm sm:text-base"}
         />
 
-        {/* Stock Row — any qty > 0 shows In Stock (no low-qty Sold Out Online on cards) */}
-        <div className="flex items-center gap-1 mt-0.5 mb-1.5">
-          {isInStock ? (
-            <>
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
-              <span className="text-[10px] sm:text-xs font-medium text-emerald-600">
-                In Stock
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500 flex-shrink-0" />
-              <span className="text-[10px] sm:text-xs font-medium text-rose-600">
-                Out of Stock
-              </span>
-            </>
-          )}
+        {/* Stock Row — In Stock / Out of Stock; Karnataka Unilet availability on the right */}
+        <div className="flex items-center justify-between gap-1 mt-0.5 mb-1.5">
+          <div className="flex items-center gap-1 min-w-0">
+            {isInStock ? (
+              <>
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                <span className="text-[10px] sm:text-xs font-medium text-emerald-600">
+                  In Stock
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500 flex-shrink-0" />
+                <span className="text-[10px] sm:text-xs font-medium text-rose-600">
+                  Out of Stock
+                </span>
+              </>
+            )}
+          </div>
+          {showUniletAvailabilityLabel ? (
+            <span
+              className={`text-[9px] sm:text-[10px] font-semibold whitespace-nowrap flex-shrink-0 ${
+                uniletDeliveryAvailable
+                  ? "text-emerald-600"
+                  : "text-rose-600"
+              }`}
+            >
+              {uniletDeliveryAvailable ? "Delivery Available" : "Not Available"}
+            </span>
+          ) : null}
         </div>
 
         <div
@@ -260,10 +288,11 @@ export default function StorefrontProductCard({
               productName={product.name}
               productSlug={product.slug}
               checkMovement={true}
+              disabled={uniletNotAvailable}
             />
           )}
 
-          {bestPriceData ? (
+          {bestPriceData && !uniletAvailabilityActive ? (
             <BestPriceStrip
               effectivePrice={bestPriceData.bestPrice}
               onOffersClick={() => setIsOffersModalOpen(true)}

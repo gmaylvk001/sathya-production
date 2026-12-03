@@ -33,6 +33,7 @@ const AddToCartButton = ({
   productSlug,
   className = "",
   checkMovement = false,
+  disabled = false,
 }) => {
   const { openAuthModal } = useModal();
   const { updateHeaderdetails, setIsLoggedIn, setUserData, setIsAdmin, userData } =
@@ -52,7 +53,7 @@ const AddToCartButton = ({
   const { pincode: headerPincode, userLocation, region: currentRegion } = useRegion();
   const apiUrl = process.env.NEXT_PUBLIC_API_URL;
   const handleAddToCart = async () => {
-    if (isOutOfStock) return;
+    if (disabled || isOutOfStock) return;
     if (checkMovement && qty < 10) {
       let currentMovement = movement;
       try {
@@ -296,11 +297,11 @@ const AddToCartButton = ({
       )}
       <button
         onClick={handleAddToCart}
-        disabled={isLoading || isOutOfStock}
+        disabled={disabled || isLoading || isOutOfStock}
         className={`px-2 py-2 md:px-2 md:py-2 mr-1 rounded-md shadow-md transition duration-300 text-md flex items-center justify-center gap-x-1
     ${
-      isOutOfStock
-        ? "bg-gray-400 cursor-not-allowed text-white"
+      isOutOfStock || disabled
+        ? "!bg-gray-400 !text-white cursor-not-allowed hover:!bg-gray-400 hover:!text-white"
         : isLoading
         ? "bg-[#d72828] cursor-not-allowed opacity-75"
         : cartSuccess
@@ -316,6 +317,8 @@ const AddToCartButton = ({
       >
         {isOutOfStock ? (
           <span>Out of Stock</span>
+        ) : disabled ? (
+          <span>Add to Cart</span>
         ) : isLoading ? (
           <>
             <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
