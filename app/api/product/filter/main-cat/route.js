@@ -5,12 +5,17 @@ import Brand from "@/models/ecom_brand_info";
 import Filter from "@/models/ecom_filter_infos";
 import FilterGroup from "@/models/ecom_filter_group_infos";
 import mongoose from "mongoose";
+import {
+  applyUniletAvailableOnlyToProductQuery,
+  shouldFilterUniletUnavailableCollectionProducts,
+} from "@/lib/uniletAvailabilityFilter";
 
 export async function GET(req) {
   try {
     await dbConnect();
 
     const { searchParams } = new URL(req.url);
+    const region = String(searchParams.get("region") || "").trim().toLowerCase();
     const categoryIds = (searchParams.get('categoryIds')?.split(',') || []).filter(
       (id) => id && id.trim()
     );
@@ -154,6 +159,12 @@ export async function GET(req) {
       productsQuery = Product.find(query).populate('brand', 'brand_name brand_slug');
     }
 
+    // Karnataka + UniletProductCardHideAvailablityShow=On:
+    // paginate only products present on OwnerProduct.product_item_code.
+    if (shouldFilterUniletUnavailableCollectionProducts(region)) {
+      query = await applyUniletAvailableOnlyToProductQuery(Product, query);
+      productsQuery = Product.find(query).populate("brand", "brand_name brand_slug");
+    }
 
     // Apply sorting: Products with quantity > 0 first, then quantity <= 0
     const sort = searchParams.get('sort') || 'featured';

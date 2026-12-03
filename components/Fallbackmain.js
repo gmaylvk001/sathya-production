@@ -23,8 +23,16 @@ import { useCategoryFilterUrl } from "@/hooks/useCategoryFilterUrl";
 import ProductFilters from "@/components/filters/ProductFilters";
 import { CATEGORY_PAGE_SHELL_CLASS } from "@/lib/categoryPageComponents/layout";
 import { sortProductsClient } from "@/lib/productSort";
+import { useRegion } from "@/context/RegionContext";
+import { isKarnatakaPincode } from "@/lib/regionHelper";
 
 export default function CategoryPage(params) {
+  const { region: headerRegion, pincode: headerPincode } = useRegion();
+  const collectionRegion =
+    isKarnatakaPincode(headerPincode) ||
+    String(headerRegion || "").trim().toLowerCase() === "karnataka"
+      ? "karnataka"
+      : String(headerRegion || "").trim().toLowerCase() || "tamilnadu";
   const [categoryData, setCategoryData] = useState({
     category: null,
     brands: [],
@@ -351,7 +359,9 @@ const fetchFilteredProducts = useCallback(async (categoryData, pageNum = 1, init
         "|" +
         selectedCategory +
         "|" +
-        selectedSubCategory;
+        selectedSubCategory +
+        "|" +
+        collectionRegion;
       const query = new URLSearchParams();
 
       // Category IDs correctly based on selected category/subcategory
@@ -403,6 +413,7 @@ const fetchFilteredProducts = useCallback(async (categoryData, pageNum = 1, init
       query.set('categoryIds', categoryIds.join(','));
       query.set('page', pageNum);
       query.set('limit', itemsPerPage);
+      query.set('region', collectionRegion);
 
       if (activeFilters.brands.length > 0) {
         query.set('brands', activeFilters.brands.join(','));
@@ -480,11 +491,29 @@ const fetchFilteredProducts = useCallback(async (categoryData, pageNum = 1, init
       }
 
     
+      const safeTotalPages = Math.max(1, Number(paginationData.totalPages) || 1);
+      const safeCurrentPage = Math.min(
+        Math.max(1, Number(paginationData.currentPage) || pageNum),
+        safeTotalPages
+      );
+
+      // If hide-unavailable shrinks pages and this page is empty/out of range, load last valid page.
+      if (
+        products.length === 0 &&
+        pageNum > 1 &&
+        safeTotalPages >= 1 &&
+        pageNum > safeTotalPages
+      ) {
+        setIsFiltering(false);
+        await fetchFilteredProducts(categoryData, safeTotalPages, initialLoad, activeFilters);
+        return;
+      }
+
       setPagination({
-        currentPage: paginationData.currentPage,
-        totalPages: paginationData.totalPages,
-        hasNext: paginationData.currentPage < paginationData.totalPages,
-        hasPrev: paginationData.currentPage > 1,
+        currentPage: safeCurrentPage,
+        totalPages: safeTotalPages,
+        hasNext: safeCurrentPage < safeTotalPages,
+        hasPrev: safeCurrentPage > 1,
         totalProducts: paginationData.totalProducts
       });
 
@@ -503,7 +532,7 @@ const fetchFilteredProducts = useCallback(async (categoryData, pageNum = 1, init
         setIsFiltering(false);
       }
     }
-  }, [selectedFilters, selectedCategory, selectedSubCategory, categoryTree, sortOption]);
+  }, [selectedFilters, selectedCategory, selectedSubCategory, categoryTree, sortOption, collectionRegion]);
 
   const handleProductClick = (product) => {
     const stored = JSON.parse(localStorage.getItem('recentlyViewed')) || [];
@@ -634,7 +663,9 @@ const fetchFilteredProducts = useCallback(async (categoryData, pageNum = 1, init
         "|" +
         selectedCategory +
         "|" +
-        selectedSubCategory;
+        selectedSubCategory +
+        "|" +
+        collectionRegion;
       if (key === lastFetchedFiltersKeyRef.current) {
         return;
       }
@@ -648,6 +679,8 @@ const fetchFilteredProducts = useCallback(async (categoryData, pageNum = 1, init
     categoryData.main_category,
     categoryData.category,
     initialLoadComplete,
+    collectionRegion,
+    fetchFilteredProducts,
   ]);
   
   const clearAllFilters = () => {

@@ -40,10 +40,11 @@ export default function StorefrontProductCard({
     uniletAvailabilityActive && !uniletAvailabilityLoading;
   const uniletNotAvailable =
     uniletAvailabilityActive && uniletDeliveryAvailable === false;
-  // Hide Not Available cards when UniletProductCardHideAvailablityShow=On (KA /collection).
+  // Safety net: API already filters when hide is On; still hide confirmed Not Available cards.
   const shouldHideUniletUnavailableCard =
     uniletHideUnavailable &&
-    (uniletAvailabilityLoading || uniletDeliveryAvailable === false);
+    !uniletAvailabilityLoading &&
+    uniletDeliveryAvailable === false;
 
   if (!product) return null;
 
