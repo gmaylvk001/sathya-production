@@ -16,7 +16,7 @@ let flagCached = null;
 let flagCachedAt = 0;
 const FLAG_TTL_MS = 5000;
 
-async function fetchAvailabilityFlag() {
+async function fetchAvailabilityFlags() {
   const now = Date.now();
   if (flagCached !== null && now - flagCachedAt < FLAG_TTL_MS) {
     return flagCached;
@@ -27,14 +27,17 @@ async function fetchAvailabilityFlag() {
     })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
-        flagCached = Boolean(data?.enabled);
+        flagCached = {
+          enabled: Boolean(data?.enabled),
+          hideUnavailable: Boolean(data?.hideUnavailable),
+        };
         flagCachedAt = Date.now();
         return flagCached;
       })
       .catch(() => {
-        flagCached = false;
+        flagCached = { enabled: false, hideUnavailable: false };
         flagCachedAt = Date.now();
-        return false;
+        return flagCached;
       })
       .finally(() => {
         flagPromise = null;
@@ -48,7 +51,6 @@ const pendingCodes = new Set();
 const codeResults = new Map();
 const codeWaiters = new Map();
 let flushTimer = null;
-let flushPromise = null;
 
 function notifyCode(code, value) {
   codeResults.set(code, value);
@@ -95,20 +97,18 @@ function requestCodeExists(code) {
     pendingCodes.add(key);
     if (!flushTimer) {
       flushTimer = setTimeout(() => {
-        flushPromise = flushCodeBatch().finally(() => {
-          flushPromise = null;
-        });
+        flushCodeBatch();
       }, 40);
     }
   });
 }
 
 /**
- * Collection + Karnataka + UniletProductAvailablityShow=On
- * → check OwnerProduct.product_item_code for the card item_code.
+ * Collection + Karnataka:
+ * - UniletProductAvailablityShow=On → show Delivery Available / Not Available UI
+ * - UniletProductCardHideAvailablityShow=On → hide Not Available cards
  *
- * @returns {{ active: boolean, available: boolean|null, loading: boolean }}
- * available null while loading; true/false when known.
+ * @returns {{ active: boolean, hideUnavailable: boolean, available: boolean|null, loading: boolean }}
  */
 export default function useUniletCollectionAvailability(itemCode) {
   const pathname = usePathname();
@@ -119,12 +119,11 @@ export default function useUniletCollectionAvailability(itemCode) {
     String(region || "").trim().toLowerCase() === "karnataka";
 
   const [active, setActive] = useState(false);
+  const [hideUnavailable, setHideUnavailable] = useState(false);
   const [available, setAvailable] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const code = String(
-    itemCode || ""
-  ).trim();
+  const code = String(itemCode || "").trim();
 
   useEffect(() => {
     let cancelled = false;
@@ -133,6 +132,7 @@ export default function useUniletCollectionAvailability(itemCode) {
       if (!isCollection || !isKarnataka) {
         if (!cancelled) {
           setActive(false);
+          setHideUnavailable(false);
           setAvailable(null);
           setLoading(false);
         }
@@ -140,17 +140,23 @@ export default function useUniletCollectionAvailability(itemCode) {
       }
 
       setLoading(true);
-      const enabled = await fetchAvailabilityFlag();
+      const flags = await fetchAvailabilityFlags();
       if (cancelled) return;
 
-      if (!enabled) {
+      const showOn = Boolean(flags?.enabled);
+      const hideOn = Boolean(flags?.hideUnavailable);
+
+      if (!showOn && !hideOn) {
         setActive(false);
+        setHideUnavailable(false);
         setAvailable(null);
         setLoading(false);
         return;
       }
 
-      setActive(true);
+      setActive(showOn);
+      setHideUnavailable(hideOn);
+
       if (!code) {
         setAvailable(false);
         setLoading(false);
@@ -169,5 +175,5 @@ export default function useUniletCollectionAvailability(itemCode) {
     };
   }, [isCollection, isKarnataka, code, pincode, region, pathname]);
 
-  return { active, available, loading };
+  return { active, hideUnavailable, available, loading };
 }

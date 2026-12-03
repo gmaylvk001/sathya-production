@@ -72,15 +72,15 @@ const menuItems = [
       { icon: 'mdi:chevron-double-right', label: 'Leads', id: 'crm-leads', link: 'leads', permission: 'leads', dotColor: 'bg-blue-500' },
     ],
   },
-  // {
-  //   icon: 'mdi:bank-outline',
-  //   label: 'Finance',
-  //   submenu: [
-  //     { icon: 'mdi:chevron-double-right', label: 'Finance Bank', link: 'finance/bank', permission: 'finance/bank', dotColor: 'bg-blue-500' },
-  //     { icon: 'mdi:chevron-double-right', label: 'EMI Product', link: 'finance/emi-product', permission: 'finance/emi-product', dotColor: 'bg-green-500' },
-  //     { icon: 'mdi:chevron-double-right', label: 'EMI Scheme', link: 'finance/emi-scheme', permission: 'finance/emi-scheme', dotColor: 'bg-yellow-500' },
-  //   ],
-  // },
+  {
+    icon: 'mdi:bank-outline',
+    label: 'Finance',
+    submenu: [
+      { icon: 'mdi:chevron-double-right', label: 'Finance Bank', link: 'finance/bank', permission: 'finance/bank', dotColor: 'bg-blue-500' },
+      { icon: 'mdi:chevron-double-right', label: 'EMI Product', link: 'finance/emi-product', permission: 'finance/emi-product', dotColor: 'bg-green-500' },
+      { icon: 'mdi:chevron-double-right', label: 'EMI Scheme', link: 'finance/emi-scheme', permission: 'finance/emi-scheme', dotColor: 'bg-yellow-500' },
+    ],
+  },
   {
     icon: 'mdi:post-outline',
     label: 'Blogs',
