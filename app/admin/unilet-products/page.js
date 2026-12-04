@@ -14,6 +14,7 @@ export default function UniletProductsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
+  const [stockStatusFilter, setStockStatusFilter] = useState(''); // '' | 'In Stock' | 'Out of Stock'
   const [toastMessage, setToastMessage] = useState(null);
 
   // Edit Modal State
@@ -71,7 +72,11 @@ export default function UniletProductsPage() {
   };
 
   // Fetch Unilet products from API (paginated — Unilet Products module only)
-  const fetchUniletProducts = async (searchTerm = activeSearch, page = currentPage) => {
+  const fetchUniletProducts = async (
+    searchTerm = activeSearch,
+    page = currentPage,
+    stockStatus = stockStatusFilter
+  ) => {
     try {
       setIsLoading(true);
       const params = new URLSearchParams({
@@ -79,6 +84,9 @@ export default function UniletProductsPage() {
         limit: String(pageSize),
       });
       if (searchTerm) params.set('search', searchTerm);
+      if (stockStatus === 'In Stock' || stockStatus === 'Out of Stock') {
+        params.set('stock_status', stockStatus);
+      }
       const res = await fetch(`/api/admin/owner-product?${params.toString()}`);
       const result = await res.json();
 
@@ -102,7 +110,7 @@ export default function UniletProductsPage() {
   };
 
   useEffect(() => {
-    fetchUniletProducts('', 1);
+    fetchUniletProducts('', 1, '');
   }, []);
 
   const handleSearch = (e) => {
@@ -110,20 +118,27 @@ export default function UniletProductsPage() {
     const query = searchQuery.trim();
     setActiveSearch(query);
     setCurrentPage(1);
-    fetchUniletProducts(query, 1);
+    fetchUniletProducts(query, 1, stockStatusFilter);
+  };
+
+  const handleStockStatusFilterChange = (value) => {
+    setStockStatusFilter(value);
+    setCurrentPage(1);
+    fetchUniletProducts(activeSearch, 1, value);
   };
 
   const handleClear = () => {
     setSearchQuery('');
     setActiveSearch('');
+    setStockStatusFilter('');
     setCurrentPage(1);
-    fetchUniletProducts('', 1);
+    fetchUniletProducts('', 1, '');
   };
 
   const handlePageChange = (page) => {
     const next = Math.max(1, Math.min(totalPages, page));
     setCurrentPage(next);
-    fetchUniletProducts(activeSearch, next);
+    fetchUniletProducts(activeSearch, next, stockStatusFilter);
   };
 
   // Open Edit Modal for a specific row
@@ -550,8 +565,8 @@ export default function UniletProductsPage() {
 
       {/* Search & Actions Bar (Matching Reference Image 2) */}
       <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 flex flex-col md:flex-row items-center justify-between gap-4">
-        <form onSubmit={handleSearch} className="flex items-center flex-1 w-full max-w-xl space-x-2">
-          <div className="relative flex-1">
+        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row items-stretch sm:items-center flex-1 w-full max-w-3xl gap-2">
+          <div className="relative flex-1 min-w-0">
             <input
               type="text"
               value={searchQuery}
@@ -570,6 +585,17 @@ export default function UniletProductsPage() {
             )}
           </div>
 
+          <select
+            value={stockStatusFilter}
+            onChange={(e) => handleStockStatusFilterChange(e.target.value)}
+            className="px-3 py-2 text-sm border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-gray-800 min-w-[150px]"
+            aria-label="Stock status filter"
+          >
+            <option value="">All Stock Status</option>
+            <option value="In Stock">In Stock</option>
+            <option value="Out of Stock">Out of Stock</option>
+          </select>
+
           <button
             type="submit"
             className="bg-[#2563eb] hover:bg-blue-700 text-white text-sm font-medium px-5 py-2 rounded-md shadow-sm transition-colors"
@@ -577,7 +603,7 @@ export default function UniletProductsPage() {
             Search
           </button>
 
-          {(searchQuery || activeSearch) && (
+          {(searchQuery || activeSearch || stockStatusFilter) && (
             <button
               type="button"
               onClick={handleClear}
