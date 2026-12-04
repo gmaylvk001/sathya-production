@@ -31,18 +31,41 @@ const homeRenderCache = new Map();
  * Renders Home Settings page-builder components in saved admin order.
  * Reuses the same storefront section UI as category overview pages.
  */
-export default function HomePageRenderer({ onHasDesign }) {
+export default function HomePageRenderer({ onHasDesign, initialData = null }) {
   const { region } = useRegion();
   const targetRegion = (region || "all").toLowerCase();
+  const initialRegion = String(initialData?.region || "").toLowerCase();
+  const hasMatchingInitial =
+    Boolean(initialData?.success && Array.isArray(initialData?.components) && initialData.components.length > 0) &&
+    initialRegion === targetRegion;
 
   // Initialize consistently across SSR and Client to prevent any hydration mismatch
-  const [components, setComponents] = useState([]);
-  const [loaded, setLoaded] = useState(false);
+  const [components, setComponents] = useState(() =>
+    hasMatchingInitial ? initialData.components : []
+  );
+  const [loaded, setLoaded] = useState(() => hasMatchingInitial);
   const onHasDesignRef = useRef(onHasDesign);
   onHasDesignRef.current = onHasDesign;
+  const initialDataRef = useRef(initialData);
+  initialDataRef.current = initialData;
 
   useEffect(() => {
     let cancelled = false;
+
+    const ssrData = initialDataRef.current;
+    const ssrRegion = String(ssrData?.region || "").toLowerCase();
+    if (
+      ssrData?.success &&
+      Array.isArray(ssrData?.components) &&
+      ssrData.components.length > 0 &&
+      ssrRegion === targetRegion
+    ) {
+      homeRenderCache.set(targetRegion, ssrData.components);
+      setComponents(ssrData.components);
+      setLoaded(true);
+      onHasDesignRef.current?.(true);
+      return undefined;
+    }
 
     // Use client in-memory cache if available
     const cached = homeRenderCache.get(targetRegion);

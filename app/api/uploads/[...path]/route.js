@@ -27,11 +27,14 @@ export async function GET(req, { params }) {
 
     const ext = path.extname(filePath).toLowerCase();
     const buffer = fs.readFileSync(filePath);
+    const isTimestamped = /^\d{10,}-/.test(path.basename(filePath));
 
     return new NextResponse(buffer, {
         headers: {
             "Content-Type": MIME[ext] || "application/octet-stream",
-            "Cache-Control": "public, max-age=3600",
+            "Cache-Control": isTimestamped
+                ? "public, max-age=31536000, immutable"
+                : "public, max-age=86400, stale-while-revalidate=604800",
         },
     });
 }

@@ -6,7 +6,7 @@ import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import HomePageRenderer from "@/components/homePageComponents/HomePageRenderer";
 
-export default function HomeComponent() {
+export default function HomeComponent({ initialHomeData = null }) {
   const containerRef = useRef(null);
   const [isLoading, setIsLoading] = useState(false);
   const [navigating, setNavigating] = useState(false);
@@ -47,7 +47,7 @@ export default function HomeComponent() {
           <h1 className="sr-only">
             SATHYA Store - Best Online Shopping for Home Appliances & Electronics
           </h1>
-          <HomePageRenderer />
+          <HomePageRenderer initialData={initialHomeData} />
         </div>
         <ToastContainer />
       </div>
