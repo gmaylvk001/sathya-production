@@ -184,6 +184,13 @@ export default function AdminPaymentOffersPage() {
   const [logoPreview, setLogoPreview] = useState(null);
   const logoInputRef = useRef(null);
 
+  // Inline add partner bank state
+  const [isAddingBank, setIsAddingBank] = useState(false);
+  const [newBankName, setNewBankName] = useState("");
+  const [newBankCode, setNewBankCode] = useState("");
+  const [isCreatingBank, setIsCreatingBank] = useState(false);
+  const [bankFormError, setBankFormError] = useState("");
+
   // Form State
   const initialFormState = {
     bank: "",
@@ -328,12 +335,26 @@ export default function AdminPaymentOffersPage() {
     });
   };
 
+  const resetBankFormState = () => {
+    setIsAddingBank(false);
+    setNewBankName("");
+    setNewBankCode("");
+    setBankFormError("");
+    setIsCreatingBank(false);
+  };
+
+  const closeOfferModal = () => {
+    setIsModalOpen(false);
+    resetBankFormState();
+  };
+
   // ==========================================
   // Open Modal for Create or Edit
   // ==========================================
   const handleOpenCreateModal = () => {
     setEditingOfferId(null);
     setLogoPreview(null);
+    resetBankFormState();
     setFormData({
       ...initialFormState,
       bank: banks.length > 0 ? banks[0]._id : "",
@@ -344,6 +365,7 @@ export default function AdminPaymentOffersPage() {
   const handleOpenEditModal = (offer) => {
     setEditingOfferId(offer._id);
     setLogoPreview(null);
+    resetBankFormState();
     setFormData({
       bank: offer.bank?._id || offer.bankId || (banks[0]?._id || ""),
       title: offer.title || offer.name || "",
@@ -363,6 +385,58 @@ export default function AdminPaymentOffersPage() {
       priority: offer.priority ?? 50,
     });
     setIsModalOpen(true);
+  };
+
+  // ==========================================
+  // Create New Partner Bank Inline
+  // ==========================================
+  const handleCreateBank = async () => {
+    if (isCreatingBank) return;
+    const trimmedName = newBankName.trim();
+    if (trimmedName.length < 2) {
+      setBankFormError("Enter a bank name (at least 2 characters).");
+      return;
+    }
+
+    setBankFormError("");
+    setIsCreatingBank(true);
+    try {
+      const res = await fetch("/api/banks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          code: newBankCode.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.bank?._id) {
+        setBankFormError(data?.error || "Failed to create partner bank.");
+        return;
+      }
+
+      const savedBank = data.bank;
+      setBanks((prev) => {
+        const exists = prev.some((b) => String(b._id) === String(savedBank._id));
+        const next = exists
+          ? prev.map((b) => (String(b._id) === String(savedBank._id) ? savedBank : b))
+          : [...prev, savedBank];
+        return next.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+      });
+      setFormData((prev) => ({ ...prev, bank: savedBank._id }));
+      setLogoPreview(null);
+      resetBankFormState();
+      showToast(
+        data.existed
+          ? `Selected existing bank: ${savedBank.name}`
+          : `Added partner bank: ${savedBank.name}`
+      );
+    } catch (err) {
+      console.error("Create bank error:", err);
+      setBankFormError("Network error while saving partner bank.");
+    } finally {
+      setIsCreatingBank(false);
+    }
   };
 
   // ==========================================
@@ -412,7 +486,7 @@ export default function AdminPaymentOffersPage() {
 
       const data = await res.json();
       if (data.success) {
-        setIsModalOpen(false);
+        closeOfferModal();
         setEditingOfferId(null);
         showToast(
           editingOfferId
@@ -1179,7 +1253,7 @@ export default function AdminPaymentOffersPage() {
       {isModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
-          onClick={() => setIsModalOpen(false)}
+          onClick={closeOfferModal}
         >
           <div
             className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
@@ -1198,7 +1272,8 @@ export default function AdminPaymentOffersPage() {
                 </p>
               </div>
               <button
-                onClick={() => setIsModalOpen(false)}
+                type="button"
+                onClick={closeOfferModal}
                 className="text-gray-400 hover:text-gray-700 text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full hover:bg-gray-200 transition-colors"
               >
                 ✕
@@ -1209,13 +1284,27 @@ export default function AdminPaymentOffersPage() {
             <form onSubmit={handleSubmitForm} className="p-6 overflow-y-auto space-y-4">
               {/* Partner Bank Selection & Logo Uploader */}
               <div className="p-3.5 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label className="block text-xs font-bold text-gray-700">
                     Partner Bank *
                   </label>
-                  <span className="text-[10px] text-gray-400">
-                    Logo updates apply globally
-                  </span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-[10px] text-gray-400">
+                      Logo updates apply globally
+                    </span>
+                    {banks.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAddingBank((prev) => !prev);
+                          setBankFormError("");
+                        }}
+                        className="text-[11px] font-bold text-[#d81b60] hover:underline cursor-pointer"
+                      >
+                        {isAddingBank ? "Cancel" : "+ Add New Bank"}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -1241,6 +1330,11 @@ export default function AdminPaymentOffersPage() {
                       }}
                       className="w-full text-xs p-2.5 bg-white border border-gray-300 rounded-lg focus:border-blue-500 font-medium"
                     >
+                      <option value="">
+                        {banks.length === 0
+                          ? "No banks yet — add a partner bank below"
+                          : "Select a partner bank..."}
+                      </option>
                       {banks.map((b) => (
                         <option key={b._id} value={b._id}>
                           {b.name} ({b.code})
@@ -1249,6 +1343,60 @@ export default function AdminPaymentOffersPage() {
                     </select>
                   </div>
                 </div>
+
+                {/* Inline Add New Partner Bank Box */}
+                {(isAddingBank || banks.length === 0) && (
+                  <div className="p-3 bg-white border border-gray-200 rounded-lg space-y-2">
+                    <p className="text-[11px] font-semibold text-gray-700">
+                      {banks.length === 0
+                        ? "No partner banks found. Add your first bank below:"
+                        : "Add a new partner bank"}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                      <input
+                        type="text"
+                        value={newBankName}
+                        onChange={(e) => {
+                          setNewBankName(e.target.value);
+                          if (bankFormError) setBankFormError("");
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleCreateBank();
+                          }
+                        }}
+                        placeholder="Bank Name (e.g. HDFC Bank)"
+                        className="sm:col-span-6 text-xs p-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      />
+                      <input
+                        type="text"
+                        value={newBankCode}
+                        onChange={(e) => setNewBankCode(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleCreateBank();
+                          }
+                        }}
+                        placeholder="Code (optional, e.g. HDFC)"
+                        maxLength={16}
+                        className="sm:col-span-3 text-xs p-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 uppercase"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCreateBank}
+                        disabled={isCreatingBank}
+                        className="sm:col-span-3 bg-[#d81b60] hover:bg-[#b81450] text-white text-xs font-bold py-2 px-3 rounded-lg transition-colors disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                      >
+                        {isCreatingBank ? "Saving..." : "Save Bank"}
+                      </button>
+                    </div>
+                    {bankFormError && (
+                      <p className="text-[11px] font-medium text-red-600">{bankFormError}</p>
+                    )}
+                  </div>
+                )}
 
                 {/* Drag & Drop Logo Upload Box */}
                 <div
