@@ -2701,7 +2701,10 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
     <>
       <header
         className={`${previewSettings ? "relative" : "sticky top-0"} z-50 w-full bg-white select-none`}
-        style={headerCssVars}
+        style={{
+          ...headerCssVars,
+          boxShadow: "0 4px 16px rgba(15, 23, 42, 0.14), 0 1px 4px rgba(15, 23, 42, 0.08)",
+        }}
       >
         {/* Main Header */}
         <div className={`${isMobileMenuOpen

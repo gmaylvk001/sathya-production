@@ -11,8 +11,6 @@ import PriceBlock from "@/components/product/PriceBlock";
 import BestPriceStrip from "@/components/product/BestPriceStrip";
 import ProductCardTrustBadge from "@/components/product/ProductCardTrustBadge";
 import LowestPriceBadge from "@/components/product/LowestPriceBadge";
-import { getBestPriceData } from "@/lib/offers/bestPriceUtils";
-import { BankOffersModal } from "@/components/ProductOffersSection";
 import { isMovementAllowed as checkMovementAllowed } from "@/lib/addCartConfig";
 import AvailableInStoreNotice from "@/components/product/AvailableInStoreNotice";
 import useUniletCollectionAvailability from "@/hooks/useUniletCollectionAvailability";
@@ -115,9 +113,6 @@ export default function ProductCard({
   const lspNum = Number(rawLsp);
   const hasLsp = Boolean((lspNum && !isNaN(lspNum) && lspNum > 0) || product?.hasLspPrice);
 
-  const [isOffersModalOpen, setIsOffersModalOpen] = useState(false);
-  const bestPriceData = React.useMemo(() => getBestPriceData(product), [product]);
-
   const handleClick = () => {
     if (onProductClick) {
       onProductClick(product);
@@ -151,8 +146,8 @@ export default function ProductCard({
   return (
     <div
       className={`group relative bg-white rounded-[16px] border hover:-translate-y-1 transition-all duration-300 flex flex-col h-full overflow-hidden w-full min-w-0 select-none ${hasLsp
-          ? "lsp-card shadow-sm hover:shadow-xl"
-          : "border-red-200/90 hover:border-[#d72828] shadow-2xs hover:shadow-xl"
+        ? "lsp-card shadow-sm hover:shadow-xl"
+        : "border-red-200/90 hover:border-[#d72828] shadow-2xs hover:shadow-xl"
         } ${className}`}
     >
       {/* Top-left Lowest Price Badge (conditional on product.lsp > 0) */}
@@ -161,16 +156,16 @@ export default function ProductCard({
       {/* Top Image Container */}
       <div
         className={`relative w-full bg-[#f9fafb] flex items-center justify-center overflow-hidden ${compactMobile
-            ? "h-[120px] sm:h-[170px] p-2 sm:p-3"
-            : variantClasses.imageContainer
+          ? "h-[120px] sm:h-[170px] p-2 sm:p-3"
+          : variantClasses.imageContainer
           }`}
       >
 
         {/* Top-right Wishlist + Compare buttons */}
         <div
           className={`absolute z-10 flex flex-col ${compactMobile
-              ? "top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 gap-1 sm:gap-1.5"
-              : "top-2.5 right-2.5 gap-1.5"
+            ? "top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 gap-1 sm:gap-1.5"
+            : "top-2.5 right-2.5 gap-1.5"
             }`}
         >
           <AddToWishlistButton
@@ -223,8 +218,8 @@ export default function ProductCard({
           <h4
             title={name}
             className={`font-semibold text-gray-900 group-hover:text-[#d72828] transition-colors leading-snug line-clamp-3 sm:line-clamp-2 ${compactMobile
-                ? "text-[12px] sm:text-sm min-h-[3.15rem] sm:min-h-0 sm:h-[2.4rem]"
-                : variantClasses.title
+              ? "text-[12px] sm:text-sm min-h-[3.15rem] sm:min-h-0 sm:h-[2.4rem]"
+              : variantClasses.title
               }`}
           >
             {name}
@@ -258,9 +253,8 @@ export default function ProductCard({
           </div>
           {showUniletAvailabilityLabel ? (
             <span
-              className={`text-[9px] sm:text-[10px] font-semibold whitespace-nowrap flex-shrink-0 ${
-                uniletDeliveryAvailable ? "text-emerald-600" : "text-rose-600"
-              }`}
+              className={`text-[9px] sm:text-[10px] font-semibold whitespace-nowrap flex-shrink-0 ${uniletDeliveryAvailable ? "text-emerald-600" : "text-rose-600"
+                }`}
             >
               {uniletDeliveryAvailable ? "Delivery Available" : "Not Available"}
             </span>
@@ -291,24 +285,15 @@ export default function ProductCard({
             />
           )}
 
-          {bestPriceData && !uniletAvailabilityActive ? (
+          {/* Static Best Price strip hidden across product cards */}
+          {false && (
             <BestPriceStrip
-              effectivePrice={bestPriceData.bestPrice}
-              onOffersClick={() => setIsOffersModalOpen(true)}
+              effectivePrice={0}
               compact={compactMobile}
             />
-          ) : null}
+          )}
         </div>
       </div>
-
-      {isOffersModalOpen && bestPriceData && (
-        <BankOffersModal
-          basePrice={bestPriceData.basePrice}
-          bankOffers={bestPriceData.bankOffers}
-          bankEffectivePrice={bestPriceData.bestPrice}
-          onClose={() => setIsOffersModalOpen(false)}
-        />
-      )}
     </div>
   );
 }
