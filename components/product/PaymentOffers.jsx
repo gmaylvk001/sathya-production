@@ -32,6 +32,12 @@ export {
   calculatePaymentOffersBestPrice,
 };
 
+// Visibility toggles: keep offer logic/UI intact, just hide these sections for now
+const SHOW_BEST_PRICE_HEADER = false;
+const SHOW_EMI_PLAN_BANNER = false;
+const SHOW_EMI_OFFERS = false;
+const SHOW_BANK_OFFERS = false;
+
 /**
  * PaymentOffers Component
  * Displays eligible Bank Offers and EMI options for a product.
@@ -140,12 +146,12 @@ export default function PaymentOffers({
   if (price < MIN_EMI_PRICE) {
     rawEmiOffers = [];
   }
-  const showEmi = isEmiEligible(price, rawEmiOffers);
+  const showEmi = SHOW_EMI_OFFERS && isEmiEligible(price, rawEmiOffers);
 
   // 3. Strict Bank Offers Filter & Validation
   let rawBankOffers = Array.isArray(offersData?.bankOffers) ? offersData.bankOffers : [];
   const validBankOffers = filterEligibleBankOffers(price, rawBankOffers);
-  const showBankOffers = validBankOffers.length > 0;
+  const showBankOffers = SHOW_BANK_OFFERS && validBankOffers.length > 0;
 
   // Guarantee Best Deal EMI is always at index 0
   if (rawEmiOffers.length > 0) {
@@ -158,7 +164,11 @@ export default function PaymentOffers({
 
   const showRazorpayCategoryOffers = Array.isArray(razorpayOffers) && razorpayOffers.length > 0;
   const hasOffers = Boolean(
-    startingEmi || showEmi || showBankOffers || showRazorpayCategoryOffers
+    (SHOW_BEST_PRICE_HEADER && (startingEmi || showEmi || showBankOffers)) ||
+      (SHOW_EMI_PLAN_BANNER && startingEmi) ||
+      showEmi ||
+      showBankOffers ||
+      showRazorpayCategoryOffers
   );
 
   // Synchronize availability state with parent container
@@ -177,7 +187,10 @@ export default function PaymentOffers({
 
   // Handle loading state:
   if (isLoading && !offersData) {
-    if (price <= 0) {
+    if (
+      price <= 0 ||
+      (!SHOW_BEST_PRICE_HEADER && !SHOW_EMI_PLAN_BANNER && !SHOW_EMI_OFFERS && !SHOW_BANK_OFFERS)
+    ) {
       return null;
     }
     return (
@@ -198,6 +211,7 @@ export default function PaymentOffers({
   return (
     <div className="w-full mt-3">
       {/* 1. TOP ACCORDION / BEST PRICE HEADER */}
+      {SHOW_BEST_PRICE_HEADER && (
       <div
         onClick={toggleExpanded}
         role="button"
@@ -282,6 +296,7 @@ export default function PaymentOffers({
           </svg>
         </button>
       </div>
+      )}
 
       {/* 2. COLLAPSIBLE OFFERS CONTENT */}
       {isExpanded && (
@@ -298,7 +313,7 @@ export default function PaymentOffers({
 
           <div className="space-y-4">
             {/* DEDICATED INTEGRATED RAZORPAY EMI STARTING ROW */}
-            {startingEmi ? (
+            {SHOW_EMI_PLAN_BANNER && startingEmi ? (
               <div
                 role="button"
                 tabIndex={0}
