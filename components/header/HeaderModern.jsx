@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import Link from "next/link";
 import { FiMenu, FiChevronDown, FiMapPin, FiUser } from "react-icons/fi";
+import { Crown } from "lucide-react";
 import {
   HiOutlineBuildingStorefront,
   HiOutlineHeart,
@@ -407,6 +408,9 @@ export default function HeaderModern({
                   const rawHref = entry.link || entry.href || "/";
                   const href = rawHref === "/blogs" ? "/blog-listing" : rawHref;
                   const isExternal = /^https?:\/\//i.test(href);
+                  const isLoyalty =
+                    href === "/loyalty" ||
+                    String(entry.label || "").trim().toLowerCase() === "loyalty";
                   return (
                     <div
                       key={entry.key || `${entry.label}-${idx}`}
@@ -425,6 +429,17 @@ export default function HeaderModern({
                         >
                           {entry.label}
                         </a>
+                      ) : isLoyalty ? (
+                        <Link
+                          href={href}
+                          title="Loyalty Rewards - Earn & Redeem Happiness Points"
+                          className="hdr-loyalty-pill text-xs xl:text-sm font-semibold whitespace-nowrap"
+                        >
+                          <span className="hdr-loyalty-inner">
+                            <Crown className="hdr-loyalty-icon w-4 h-4 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+                            <span>{entry.label}</span>
+                          </span>
+                        </Link>
                       ) : (
                         <Link
                           href={href}

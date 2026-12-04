@@ -17,7 +17,7 @@ const DIRECTIONS = [
 
 export default function ColorsTab({ settings, onChange }) {
   const isModern = settings.design === "modern";
-  const { topbar, main, menu } = settings;
+  const { topbar, main, menu, loyalty } = settings;
   const g = menu?.gradient || {};
 
   const bgMode =
@@ -60,6 +60,8 @@ export default function ColorsTab({ settings, onChange }) {
   const updateGradient = (patch) => updateMenu({ gradient: { ...g, ...patch } });
   const updateAccent = (patch) =>
     updateMenu({ accent_line: { ...menu.accent_line, ...patch } });
+  const updateLoyalty = (patch) =>
+    onChange({ ...settings, loyalty: { ...(loyalty || {}), ...patch } });
 
   const setBgMode = (mode) => {
     updateMenu({
@@ -342,6 +344,61 @@ export default function ColorsTab({ settings, onChange }) {
               </div>
             </>
           )}
+        </div>
+      </div>
+
+      {/* Loyalty Pill Colors */}
+      <div className="p-4 rounded-2xl border border-gray-200 bg-white space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-gray-900">Loyalty Pill Colors</h3>
+            <p className="text-xs text-gray-500">
+              Independent colors for the Loyalty badge in the menu bar
+            </p>
+          </div>
+          <div
+            className="h-7 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold shrink-0"
+            style={{
+              background: `linear-gradient(135deg, ${loyalty?.bg_start || "#0f172a"} 0%, ${loyalty?.bg_end || "#1e293b"} 100%)`,
+              color: loyalty?.text_color || "#ffffff",
+              border: `2px solid ${loyalty?.border_color || "#facc15"}`,
+            }}
+          >
+            <span style={{ color: loyalty?.icon_color || "#fde047" }}>★</span>
+            <span>Loyalty</span>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <ColorField
+            label="Pill Bg Start"
+            value={loyalty?.bg_start || "#0f172a"}
+            onChange={(v) => updateLoyalty({ bg_start: v })}
+          />
+          <ColorField
+            label="Pill Bg End"
+            value={loyalty?.bg_end || "#1e293b"}
+            onChange={(v) => updateLoyalty({ bg_end: v })}
+          />
+          <ColorField
+            label="Text Color"
+            value={loyalty?.text_color || "#ffffff"}
+            onChange={(v) => updateLoyalty({ text_color: v })}
+          />
+          <ColorField
+            label="Hover Text Color"
+            value={loyalty?.hover_color || "#fef08a"}
+            onChange={(v) => updateLoyalty({ hover_color: v })}
+          />
+          <ColorField
+            label="Rotating Border Color"
+            value={loyalty?.border_color || "#facc15"}
+            onChange={(v) => updateLoyalty({ border_color: v })}
+          />
+          <ColorField
+            label="Crown Icon Color"
+            value={loyalty?.icon_color || "#fde047"}
+            onChange={(v) => updateLoyalty({ icon_color: v })}
+          />
         </div>
       </div>
     </div>
