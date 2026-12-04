@@ -56,17 +56,63 @@ export async function GET(req) {
       return NextResponse.json({ success: true, data });
     }
 
-    const status = searchParams.get("status") || "active";
-    const [offers, mappings] = await Promise.all([
-      fetchRazorpayOffers({ status, count: 100 }),
-      RazorpayCategoryOffer.find({}).lean(),
-    ]);
+    // Default to all statuses so expired/inactive offers still appear for mapping cleanup.
+    // Admin can filter to "active" via query.
+    const statusParam = searchParams.get("status");
+    const status =
+      statusParam === null || statusParam === undefined
+        ? ""
+        : String(statusParam);
+
+    let offers = [];
+    let allOffersForPresence = [];
+    let fetchError = null;
+    try {
+      offers = await fetchRazorpayOffers({ status, count: 100 });
+      // Presence check always uses unfiltered list so expired/disabled offers
+      // are not wrongly treated as "missing" when admin filter is "active".
+      allOffersForPresence =
+        status === ""
+          ? offers
+          : await fetchRazorpayOffers({ status: "", count: 100 });
+      // If "active" returns empty, fall back to full list for the table.
+      if ((!offers || offers.length === 0) && status === "active") {
+        if (allOffersForPresence.length) offers = allOffersForPresence;
+      }
+    } catch (err) {
+      fetchError = err.message || "Razorpay fetch failed";
+      console.error("Admin Razorpay offers fetch:", fetchError);
+    }
+
+    const presenceIds = new Set(
+      (allOffersForPresence.length ? allOffersForPresence : offers).map((o) => o.id)
+    );
+
+    let mappings = await RazorpayCategoryOffer.find({}).lean();
+
+    // Safe prune: only when Razorpay full-list fetch succeeded. If an offer_id
+    // is gone from Razorpay (expired past retention / deleted), drop Mongo mapping.
+    // Never prune on API failure — that would wipe valid mappings.
+    let pruned = [];
+    if (!fetchError) {
+      const staleIds = mappings
+        .map((m) => String(m.razorpay_offer_id || "").trim())
+        .filter((id) => id && !presenceIds.has(id));
+      if (staleIds.length) {
+        await RazorpayCategoryOffer.deleteMany({
+          razorpay_offer_id: { $in: staleIds },
+        });
+        pruned = staleIds;
+        mappings = await RazorpayCategoryOffer.find({}).lean();
+      }
+    }
 
     const byOfferId = new Map(mappings.map((m) => [m.razorpay_offer_id, m]));
 
-    const data = offers.map((o) => {
+    const data = (offers || []).map((o) => {
       const map = byOfferId.get(o.id);
       const categories = normalizeMappingCategories(map || {});
+      // min/max always from live Razorpay payload — never from Mongo
       return {
         id: o.id, // needed for save payload; not shown in admin UI
         name: o.name,
@@ -74,13 +120,48 @@ export async function GET(req) {
         starts_at: o.starts_at,
         ends_at: o.ends_at,
         payment_method: o.payment_method,
+        min_amount: o.min_amount ?? null,
+        max_amount: o.max_amount ?? null,
         categories,
         category: categories[0] || "",
         mapping_id: map?._id ? String(map._id) : null,
+        source: "razorpay",
       };
     });
 
-    return NextResponse.json({ success: true, data, count: data.length });
+    // If filter is "active", still surface mapped offers that exist in Razorpay
+    // but are expired/disabled so admin can clear categories.
+    const seen = new Set(data.map((d) => d.id));
+    for (const o of allOffersForPresence) {
+      if (seen.has(o.id)) continue;
+      const map = byOfferId.get(o.id);
+      if (!map) continue;
+      const categories = normalizeMappingCategories(map);
+      if (!categories.length) continue;
+      data.push({
+        id: o.id,
+        name: o.name,
+        status: o.status || "inactive",
+        starts_at: o.starts_at,
+        ends_at: o.ends_at,
+        payment_method: o.payment_method,
+        min_amount: o.min_amount ?? null,
+        max_amount: o.max_amount ?? null,
+        categories,
+        category: categories[0] || "",
+        mapping_id: map._id ? String(map._id) : null,
+        source: "razorpay",
+      });
+      seen.add(o.id);
+    }
+
+    return NextResponse.json({
+      success: true,
+      data,
+      count: data.length,
+      pruned: pruned.length ? pruned : undefined,
+      warning: fetchError || undefined,
+    });
   } catch (error) {
     console.error("GET /api/razorpay-category-offers:", error);
     return NextResponse.json(
@@ -131,11 +212,31 @@ export async function PUT(req) {
     doc.markModified("categories");
     await doc.save();
 
+    // Strip leftover fields from older schema versions (min/max/isActive/etc.
+    // belong to Razorpay live data, not this mapping collection).
+    await RazorpayCategoryOffer.collection.updateOne(
+      { _id: doc._id },
+      {
+        $unset: {
+          min_amount: "",
+          max_amount: "",
+          isActive: "",
+          match_tokens: "",
+          notes: "",
+          priority: "",
+          title: "",
+          valid_from: "",
+          valid_to: "",
+        },
+      }
+    );
+
+    const clean = await RazorpayCategoryOffer.findById(doc._id).lean();
     return NextResponse.json({
       success: true,
       data: {
-        ...doc.toObject(),
-        categories: doc.categories || categories,
+        ...(clean || doc.toObject()),
+        categories: clean?.categories || doc.categories || categories,
       },
     });
   } catch (error) {

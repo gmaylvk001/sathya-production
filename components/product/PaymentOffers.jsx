@@ -48,6 +48,7 @@ export default function PaymentOffers({
   onOpenEmiModal,
 }) {
   const [offersData, setOffersData] = useState(null);
+  const [razorpayOffers, setRazorpayOffers] = useState([]);
   const [isLoading, setIsLoading] = useState(Boolean(product?._id));
   const [isExpanded, setIsExpanded] = useState(Boolean(initialExpanded));
   const [internalEmiModalOpen, setInternalEmiModalOpen] = useState(false);
@@ -103,17 +104,19 @@ export default function PaymentOffers({
     let isMounted = true;
     setIsLoading(true);
 
-    // Fetch from the API which utilizes our refactored offerCalculator
-    fetch(`/api/products/${product._id}/payment-offers?price=${price}`)
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Offers API response error: ${res.status}`);
-        }
-        return res.json();
-      })
-      .then((data) => {
+    // Fetch DB payment offers + category-mapped Razorpay offers in parallel
+    Promise.all([
+      fetch(`/api/products/${product._id}/payment-offers?price=${price}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+      fetch(`/api/products/${product._id}/razorpay-offers?price=${price}`)
+        .then((res) => (res.ok ? res.json() : { offers: [] }))
+        .catch(() => ({ offers: [] })),
+    ])
+      .then(([paymentData, rzData]) => {
         if (isMounted) {
-          setOffersData(data);
+          setOffersData(paymentData);
+          setRazorpayOffers(Array.isArray(rzData?.offers) ? rzData.offers : []);
           setIsLoading(false);
         }
       })
@@ -121,6 +124,7 @@ export default function PaymentOffers({
         console.error("Failed to fetch payment offers:", err);
         if (isMounted) {
           setOffersData(null);
+          setRazorpayOffers([]);
           setIsLoading(false);
           onAvailabilityChange?.(false);
         }
@@ -152,7 +156,10 @@ export default function PaymentOffers({
     });
   }
 
-  const hasOffers = Boolean(startingEmi || showEmi || showBankOffers);
+  const showRazorpayCategoryOffers = Array.isArray(razorpayOffers) && razorpayOffers.length > 0;
+  const hasOffers = Boolean(
+    startingEmi || showEmi || showBankOffers || showRazorpayCategoryOffers
+  );
 
   // Synchronize availability state with parent container
   useEffect(() => {
@@ -499,6 +506,67 @@ export default function PaymentOffers({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* 5. Live Razorpay offers matched by category mapping + amount range */}
+        {showRazorpayCategoryOffers && (
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="font-medium text-sm text-gray-800">
+                Razorpay Checkout Offers
+              </h4>
+              <span className="text-[10px] text-gray-400 font-medium italic">
+                powered by <strong className="font-semibold text-gray-600">Razorpay</strong>
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {razorpayOffers.slice(0, 6).map((offer, index) => (
+                <div
+                  key={`${offer.title}-${index}`}
+                  className="border border-indigo-100 hover:border-indigo-300 rounded-xl p-3 flex flex-col justify-between transition-all bg-indigo-50/20 hover:bg-indigo-50/40 shadow-2xs"
+                >
+                  <div className="flex items-start justify-between mb-2 gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                      R
+                    </div>
+                    <span className="bg-indigo-50 text-indigo-700 text-[9px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
+                      At Checkout
+                    </span>
+                  </div>
+                  <div>
+                    <div className="font-semibold text-gray-900 text-xs leading-snug line-clamp-2">
+                      {offer.title}
+                    </div>
+                    {Array.isArray(offer.categories) && offer.categories.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {offer.categories.slice(0, 3).map((cat) => (
+                          <span
+                            key={cat}
+                            className="text-[9px] font-semibold bg-white border border-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded-full"
+                          >
+                            {cat}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="mt-3 space-y-0.5">
+                    {offer.amount_range_label ? (
+                      <div className="text-[10px] font-medium text-indigo-700">
+                        Order value: {offer.amount_range_label}
+                      </div>
+                    ) : null}
+                    {offer.period_label ? (
+                      <div className="text-[10px] text-gray-500">{offer.period_label}</div>
+                    ) : null}
+                    <div className="text-[10px] text-gray-400">
+                      {offer.note || "Available at checkout on eligible payment methods"}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}
