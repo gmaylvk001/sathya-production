@@ -2059,6 +2059,9 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
               <img
                 src={imageSrc}
                 alt={item.name || 'Product'}
+                width={48}
+                height={48}
+                decoding="async"
                 className="object-contain w-full h-full"
                 loading="lazy"
                 onError={(e) => {
@@ -2174,6 +2177,9 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
             <img
               src={imageSrc}
               alt={item.name || 'Product'}
+              width={52}
+              height={52}
+              decoding="async"
               className="object-contain w-full h-full"
               loading="lazy"
               onError={(e) => {
@@ -3641,6 +3647,10 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
                                   <img
                                     src={iconSrc}
                                     alt={sub.category_name || ''}
+                                    width={30}
+                                    height={30}
+                                    loading="lazy"
+                                    decoding="async"
                                     style={{
                                       width: 30,
                                       height: 30,
@@ -3830,6 +3840,8 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
                                 <img
                                   src={`/uploads/Brands/${brand.image}`}
                                   alt={brand.brand_name || 'Brand'}
+                                  loading="lazy"
+                                  decoding="async"
                                   style={{ height: '32px', maxWidth: '80px', objectFit: 'contain' }}
                                   onError={(e) => {
                                     e.currentTarget.style.display = 'none';
@@ -4060,6 +4072,8 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
                             <img
                               src={navImgs[0]}
                               alt={hoveredCategory.category_name || 'Category'}
+                              loading="lazy"
+                              decoding="async"
                               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                             />
                           </Link>

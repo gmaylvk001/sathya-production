@@ -190,6 +190,7 @@ export default function HeaderModern({
               <img
                 src={logo?.url || "/uploads/sathya-header-logo.webp"}
                 alt="SATHYA Store Logo"
+                decoding="async"
                 style={{ height: `${logo?.height || 48}px` }}
                 className="w-auto object-contain shrink-0"
               />

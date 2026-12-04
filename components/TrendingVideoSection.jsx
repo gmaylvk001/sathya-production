@@ -505,6 +505,7 @@ export default function TrendingVideoSection({ config }) {
               <iframe
                 src={getInstagramEmbedUrl(activeModalVideo.video_url)}
                 title="Instagram Reel Player"
+                loading="lazy"
                 className="w-full h-full border-0 block bg-white"
                 scrolling="no"
                 allow="autoplay; encrypted-media; picture-in-picture"
