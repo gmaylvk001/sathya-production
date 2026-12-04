@@ -7,6 +7,8 @@ import {
   escapeRegExp,
   expandSearchTerms,
   parseSearchPriceIntent,
+  hasMobileHandsetSearchIntent,
+  findMobilesHandsetCategory,
 } from "@/lib/searchMatch";
 import { applyRegionPrices, readRequestRegion } from "@/lib/priceResolver";
 
@@ -162,6 +164,19 @@ export async function GET(req) {
       ? { $and: [{ $or: orConditions }, nonGiftCondition] }
       : { $and: [{ status: "Active" }, nonGiftCondition] };
     const catLower = category.toLowerCase().trim();
+    const collectChildren = async (parentId) => {
+      const children = await Category.find({ parentid: parentId })
+        .select("_id md5_cat_name")
+        .lean();
+      const docs = [];
+      for (const child of children) {
+        docs.push(child);
+        docs.push(...(await collectChildren(child._id)));
+      }
+      return docs;
+    };
+
+    let categoryDocsForFilter = [];
     if (category && catLower !== "all category" && catLower !== "all categories") {
       const categoryDoc = await Category.findOne({
         category_name: { $regex: new RegExp(`^${escapeRegExp(category)}$`, "i") },
@@ -171,39 +186,7 @@ export async function GET(req) {
       // Always include the selected category + all child categories (same as results page),
       // so "Mobiles & Wearables" still returns products filed under child "Mobile".
       if (categoryDoc?._id) {
-        const collectChildren = async (parentId) => {
-          const children = await Category.find({ parentid: parentId })
-            .select("_id md5_cat_name")
-            .lean();
-          const docs = [];
-          for (const child of children) {
-            docs.push(child);
-            docs.push(...(await collectChildren(child._id)));
-          }
-          return docs;
-        };
-        const allDocs = [categoryDoc, ...(await collectChildren(categoryDoc._id))];
-        const idStrings = [];
-        const md5s = [];
-        const seen = new Set();
-        for (const doc of allDocs) {
-          const id = String(doc._id);
-          if (!seen.has(id)) {
-            seen.add(id);
-            idStrings.push(id);
-          }
-          if (doc.md5_cat_name) md5s.push(doc.md5_cat_name);
-        }
-        const categoryOr = [
-          { category: { $in: idStrings } },
-          { sub_category: { $in: idStrings } },
-        ];
-        for (const md5 of [...new Set(md5s)]) {
-          categoryOr.push({
-            sub_category_new: { $regex: escapeRegExp(md5), $options: "i" },
-          });
-        }
-        matchFilter.$and.push({ $or: categoryOr });
+        categoryDocsForFilter = [categoryDoc, ...(await collectChildren(categoryDoc._id))];
       } else {
         matchFilter.$and.push({
           sub_category_new_name: {
@@ -212,6 +195,36 @@ export async function GET(req) {
           },
         });
       }
+    } else if (q && hasMobileHandsetSearchIntent(q)) {
+      // Same as results page: mobile handset queries → Mobiles only (not wearables/earbuds)
+      const mobilesDoc = await findMobilesHandsetCategory(Category);
+      if (mobilesDoc?._id) {
+        categoryDocsForFilter = [mobilesDoc, ...(await collectChildren(mobilesDoc._id))];
+      }
+    }
+
+    if (categoryDocsForFilter.length > 0) {
+      const idStrings = [];
+      const md5s = [];
+      const seen = new Set();
+      for (const doc of categoryDocsForFilter) {
+        const id = String(doc._id);
+        if (!seen.has(id)) {
+          seen.add(id);
+          idStrings.push(id);
+        }
+        if (doc.md5_cat_name) md5s.push(doc.md5_cat_name);
+      }
+      const categoryOr = [
+        { category: { $in: idStrings } },
+        { sub_category: { $in: idStrings } },
+      ];
+      for (const md5 of [...new Set(md5s)]) {
+        categoryOr.push({
+          sub_category_new: { $regex: escapeRegExp(md5), $options: "i" },
+        });
+      }
+      matchFilter.$and.push({ $or: categoryOr });
     }
 
     if (priceIntent.hasPriceIntent) {
