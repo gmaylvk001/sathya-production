@@ -2023,6 +2023,13 @@ export default function CheckoutPage() {
     }
     const { order } = orderResponse;
     const appliedOfferId = orderResponse.applied_offer_id || null;
+    // When server sends checkout_offers (including []), force that list so
+    // amount/category-mismatched mapped offers do not appear in Razorpay popup.
+    const checkoutOffers = Array.isArray(orderResponse.checkout_offers)
+      ? orderResponse.checkout_offers
+      : appliedOfferId
+      ? [appliedOfferId]
+      : null;
     return new Promise((resolve, reject) => {
       const options = {
         key: RAZORPAY_KEY || process.env.NEXT_PUBLIC_RAZORPAY_TEST_KEY,
@@ -2054,9 +2061,10 @@ export default function CheckoutPage() {
         modal: { ondismiss: () => { setIsSubmitting(false); reject(new Error('Payment window closed')); } },
       };
 
-      // Only show/apply the category-matched Razorpay offer (not title-based).
-      if (appliedOfferId) {
-        options.offers = [appliedOfferId];
+      // Category + amount match → show only that offer.
+      // Outside Razorpay min/max (or wrong category) → empty list hides mapped offers.
+      if (checkoutOffers !== null) {
+        options.offers = checkoutOffers;
       }
 
       if (isEmi) {

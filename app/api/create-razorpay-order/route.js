@@ -63,10 +63,13 @@ export async function POST(req) {
 
     const amountRupees = amountPaise / 100;
 
-    // Resolve category → offer_id from admin mappings (title is ignored).
-    // Explicit client offer_id wins only if it looks valid; otherwise use mapping.
+    // Resolve category + Razorpay min/max amount → offer_id.
+    // Explicit client offer_id wins only if valid; otherwise use mapping.
     let resolvedOfferId = null;
     let offerMeta = null;
+    let checkoutOffers = null; // null = don't force; [] = hide mapped; [id] = show only this
+    let resolveReason = null;
+
     const explicit = String(clientOfferId || "").trim();
     if (explicit) {
       if (!/^offer_[A-Za-z0-9]+$/.test(explicit)) {
@@ -79,6 +82,7 @@ export async function POST(req) {
         );
       }
       resolvedOfferId = explicit;
+      checkoutOffers = [explicit];
     } else {
       const resolved = await resolveRazorpayOfferForCart({
         productIds: Array.isArray(productIds) ? productIds : [],
@@ -87,6 +91,13 @@ export async function POST(req) {
       });
       resolvedOfferId = resolved.offer_id || null;
       offerMeta = resolved.matched || null;
+      resolveReason = resolved.reason || null;
+      // Always control Checkout offer list when category mappings exist:
+      // - match → [offer_id]
+      // - amount/category miss → [] so Dashboard "show on checkout" mapped offers stay hidden
+      if (Array.isArray(resolved.checkout_offers)) {
+        checkoutOffers = resolved.checkout_offers;
+      }
     }
 
     const options = {
@@ -114,6 +125,9 @@ export async function POST(req) {
         order,
         applied_offer_id: resolvedOfferId,
         applied_offer: offerMeta,
+        checkout_offers: checkoutOffers,
+        resolve_reason: resolveReason,
+        amount_rupees: amountRupees,
       },
       { status: 200 }
     );

@@ -181,8 +181,10 @@ export default function RazorpayCategoryOffersManager() {
   const [busyId, setBusyId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [warning, setWarning] = useState("");
   const [message, setMessage] = useState("");
-  const [statusFilter, setStatusFilter] = useState("active");
+  // Default "all" so expired/inactive offers still appear for mapping cleanup
+  const [statusFilter, setStatusFilter] = useState("");
 
   useEffect(() => {
     if (!message) return undefined;
@@ -193,6 +195,7 @@ export default function RazorpayCategoryOffersManager() {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    setWarning("");
     try {
       const [offerRes, catRes] = await Promise.all([
         fetch(`/api/razorpay-category-offers?status=${encodeURIComponent(statusFilter)}`),
@@ -203,6 +206,12 @@ export default function RazorpayCategoryOffersManager() {
         throw new Error(offerJson.error || "Failed to fetch Razorpay offers");
       }
       setRows(offerJson.data || []);
+      if (offerJson.warning) setWarning(offerJson.warning);
+      if (Array.isArray(offerJson.pruned) && offerJson.pruned.length) {
+        setMessage(
+          `Removed ${offerJson.pruned.length} stale mapping(s) — offer expired/deleted in Razorpay (min/max & dates live only on Razorpay, not in Mongo).`
+        );
+      }
       const nextDrafts = {};
       for (const o of offerJson.data || []) {
         nextDrafts[o.id] = getOfferCategories(o);
@@ -297,8 +306,8 @@ export default function RazorpayCategoryOffersManager() {
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
-            <option value="active">Active offers</option>
             <option value="">All offers</option>
+            <option value="active">Active offers</option>
           </select>
           <button
             type="button"
@@ -316,6 +325,11 @@ export default function RazorpayCategoryOffersManager() {
           {message}
         </div>
       )}
+      {warning && (
+        <div className="text-sm rounded-lg border border-amber-200 bg-amber-50 text-amber-900 px-3 py-2">
+          Razorpay API warning: {warning}. Showing saved mappings if any.
+        </div>
+      )}
       {error && (
         <div className="text-sm rounded-lg border border-red-200 bg-red-50 text-red-800 px-3 py-2">
           {error}
@@ -328,7 +342,7 @@ export default function RazorpayCategoryOffersManager() {
             <tr>
               <th className="p-3">Offer</th>
               <th className="p-3">Status</th>
-              <th className="p-3">Period</th>
+              <th className="p-3">Period / Amount</th>
               <th className="p-3 min-w-[300px]">Website Categories</th>
               <th className="p-3 w-44">Actions</th>
             </tr>
@@ -345,7 +359,7 @@ export default function RazorpayCategoryOffersManager() {
               <tr>
                 <td colSpan={5} className="p-6 text-gray-500">
                   No offers returned from Razorpay. Create an offer in the Razorpay
-                  Dashboard first.
+                  Dashboard first, or check API keys in .env.
                 </td>
               </tr>
             )}
@@ -355,12 +369,21 @@ export default function RazorpayCategoryOffersManager() {
                 const selected = drafts[offer.id] || [];
                 const saved = getOfferCategories(offer);
                 const dirty = !sameCategorySet(selected, saved);
+                const missing = offer.source === "mapping_only" ||
+                  String(offer.status).toLowerCase() === "missing_in_razorpay";
+                const statusLower = String(offer.status || "").toLowerCase();
+                const active =
+                  statusLower === "enabled" || statusLower === "active";
 
                 return (
                   <tr
                     key={offer.id}
                     className={`border-t align-top ${
-                      isEditing ? "bg-indigo-50/40" : "hover:bg-gray-50/60"
+                      isEditing
+                        ? "bg-indigo-50/40"
+                        : missing
+                        ? "bg-amber-50/50"
+                        : "hover:bg-gray-50/60"
                     }`}
                   >
                     <td className="p-3">
@@ -368,24 +391,36 @@ export default function RazorpayCategoryOffersManager() {
                         {offer.name || "Untitled offer"}
                       </div>
                       <div className="text-[11px] text-gray-400 mt-0.5">
-                        From Razorpay Dashboard
+                        {missing
+                          ? "Saved mapping only — not returned by Razorpay (expired/deleted/wrong key)"
+                          : "From Razorpay Dashboard"}
                       </div>
                     </td>
                     <td className="p-3">
                       <span
                         className={`inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                          String(offer.status).toLowerCase() === "enabled" ||
-                          String(offer.status).toLowerCase() === "active"
+                          missing
+                            ? "bg-amber-100 text-amber-800"
+                            : active
                             ? "bg-emerald-50 text-emerald-700"
                             : "bg-gray-100 text-gray-600"
                         }`}
                       >
-                        {offer.status || "—"}
+                        {missing ? "Missing in Razorpay" : offer.status || "—"}
                       </span>
                     </td>
                     <td className="p-3 text-xs text-gray-600 whitespace-nowrap">
                       <div>{formatTs(offer.starts_at)}</div>
                       <div className="text-gray-400">to {formatTs(offer.ends_at)}</div>
+                      {(offer.min_amount != null || offer.max_amount != null) && (
+                        <div className="text-indigo-700 font-medium mt-1">
+                          {offer.min_amount != null ? `₹${Number(offer.min_amount).toLocaleString("en-IN")}` : "₹0"}
+                          {" – "}
+                          {offer.max_amount != null
+                            ? `₹${Number(offer.max_amount).toLocaleString("en-IN")}`
+                            : "∞"}
+                        </div>
+                      )}
                     </td>
                     <td className="p-3">
                       {isEditing ? (
