@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 const CircleImageItemSchema = new mongoose.Schema(
   {
+    categoryId: { type: String, default: "" },
     image: { type: String, default: "" },
     imageName: { type: String, default: "" },
     title: { type: String, default: "" },

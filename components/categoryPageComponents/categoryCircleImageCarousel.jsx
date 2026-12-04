@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   getBadgeClasses,
@@ -81,6 +81,32 @@ export default function CategoryCircleImageCarousel({ config }) {
   const shapeCfg = getCardShapeConfig(config?.shape || "rounded-rect");
   const defaultBg = config?.bgColor || "#ffffff";
 
+  const [liveByCatId, setLiveByCatId] = useState({});
+
+  useEffect(() => {
+    const catIds = [...new Set(items.map((it) => it.categoryId).filter(Boolean))];
+    if (!catIds.length) return;
+    let cancelled = false;
+
+    fetch(
+      `/api/category-circle-image-carousel?enrichCategoryIds=${encodeURIComponent(
+        catIds.join(",")
+      )}`,
+      { cache: "no-store" }
+    )
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && data?.success && data.byCategoryId) {
+          setLiveByCatId(data.byCategoryId);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [items]);
+
   if (!items.length) return null;
 
   return (
@@ -111,6 +137,20 @@ export default function CategoryCircleImageCarousel({ config }) {
             const categoryTitle = item.title || item.imageName || item.name || "Category";
             const cardBg = item.bgColor || defaultBg;
             const badgeClass = getBadgeClasses(item.badgeColor || "red");
+            const liveMeta = item.categoryId ? liveByCatId[item.categoryId] : null;
+            const effectiveStartingPrice =
+              liveMeta !== undefined && liveMeta !== null
+                ? liveMeta.startingPrice
+                : item.startingPrice;
+            const dynamicBadgeText =
+              effectiveStartingPrice && Number(effectiveStartingPrice) > 2000
+                ? `Starting ₹${Number(effectiveStartingPrice).toLocaleString("en-IN")}`
+                : "";
+            const subtitleText =
+              (liveMeta?.childCategoriesText || "") ||
+              item.childCategoriesText ||
+              item.subtitle ||
+              "";
 
             const cardClasses = outerShapeCfg.noCard
               ? "group/card flex flex-col items-center w-full text-center transition-all duration-300 no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d62828]"
@@ -150,12 +190,12 @@ export default function CategoryCircleImageCarousel({ config }) {
                   />
                 </div>
 
-                {/* Pill Offer Badge */}
-                {item.badgeText ? (
+                {/* Dynamic Starting Price Pill Badge */}
+                {dynamicBadgeText ? (
                   <span
                     className={`inline-flex items-center justify-center px-3 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold tracking-tight shadow-2xs mb-2 ${badgeClass}`}
                   >
-                    {item.badgeText}
+                    {dynamicBadgeText}
                   </span>
                 ) : null}
 
@@ -164,10 +204,10 @@ export default function CategoryCircleImageCarousel({ config }) {
                   {categoryTitle}
                 </h3>
 
-                {/* Subtitle Description */}
-                {item.subtitle && (
+                {/* Child Categories Subtitle */}
+                {subtitleText && (
                   <p className="text-[11px] sm:text-xs text-gray-500 mt-1 line-clamp-1 font-normal w-full px-1">
-                    {item.subtitle}
+                    {subtitleText}
                   </p>
                 )}
               </>

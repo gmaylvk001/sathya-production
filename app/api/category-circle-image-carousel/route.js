@@ -3,14 +3,50 @@ import dbConnect from "@/lib/db";
 import CategoryCircleImageCarousel from "@/models/categoryCircleImageCarousel";
 import CategoryPage from "@/models/categoryPage";
 import { saveCircleImageCarouselImage } from "@/lib/circleImageCarouselUpload";
+import { enrichCategoryCardItems } from "@/lib/enrichCategoryCards";
 
 /**
- * GET /api/category-circle-image-carousel?instanceId= | ?configId=
+ * GET /api/category-circle-image-carousel?instanceId= | ?configId= | ?startingPriceFor=
  */
 export async function GET(req) {
   try {
     await dbConnect();
     const { searchParams } = new URL(req.url);
+    const startingPriceFor = searchParams.get("startingPriceFor");
+    if (startingPriceFor) {
+      const [enriched] = await enrichCategoryCardItems([{ categoryId: startingPriceFor }]);
+      return NextResponse.json(
+        {
+          success: true,
+          startingPrice: enriched?.startingPrice ?? null,
+          childCategoriesText: enriched?.childCategoriesText || "",
+        },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
+    }
+    const enrichCategoryIds = searchParams.get("enrichCategoryIds");
+    if (enrichCategoryIds) {
+      const ids = enrichCategoryIds
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const enriched = await enrichCategoryCardItems(
+        ids.map((categoryId) => ({ categoryId }))
+      );
+      const byCategoryId = {};
+      for (const it of enriched) {
+        if (it?.categoryId) {
+          byCategoryId[it.categoryId] = {
+            startingPrice: it.startingPrice ?? null,
+            childCategoriesText: it.childCategoriesText || "",
+          };
+        }
+      }
+      return NextResponse.json(
+        { success: true, byCategoryId },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
+    }
     const instanceId = searchParams.get("instanceId");
     const configId = searchParams.get("configId");
     const activeOnly = searchParams.get("activeOnly") === "1";
@@ -99,6 +135,7 @@ export async function POST(req) {
       const slugVal = String(item.slug || item.url || "").trim();
       const titleVal = String(item.title || item.imageName || "").trim();
       items.push({
+        categoryId: String(item.categoryId || "").trim(),
         image,
         imageName: titleVal,
         title: titleVal,
