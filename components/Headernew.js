@@ -26,6 +26,7 @@ import { Navigation, Scrollbar } from 'swiper/modules';
 import { useHeaderdetails } from "@/context/HeaderContext";
 import { useRegion } from "@/context/RegionContext";
 import HeaderOfferTimer from "@/components/HeaderOfferTimer";
+import AnimatedDealsButton from "@/components/header/AnimatedDealsButton";
 import HeaderMenuSidebar from "@/components/HeaderMenuSidebar";
 import DealsPdfButton from "@/components/deals-offer/DealsPdfButton";
 import HeaderModern from "@/components/header/HeaderModern";
@@ -2735,17 +2736,12 @@ const Header = ({ headerStyle: propHeaderStyle, initialHeaderSettings = null, pr
               )}
               {/* Mobile Deals Button — hidden when offer timer is active for this state */}
               {effectiveHeaderConfig?.main?.show?.deals !== false && showDealsButton && (
-                <Link
-                  href={effectiveHeaderConfig?.topbar?.deals_link || "/deals-offer"}
-                  aria-label="View Deals & Special Offers"
-                  className="inline-flex items-center justify-center px-2 py-0.5 h-[26px] rounded-md text-[#000000] font-bold text-[10.5px] leading-tight transition-all duration-200 shadow-xs hover:shadow hover:opacity-95 active:scale-95 flex-shrink-0 self-center"
-                  style={{
-                    background: "linear-gradient(135deg, #00b4db 0%, #f44336 55%, #ffc107 100%)",
-                  }}
-                  title="View Deals & Special Offers"
-                >
-                  {effectiveHeaderConfig?.topbar?.deals_label || "Deals"}
-                </Link>
+                <AnimatedDealsButton
+                  deals={effectiveHeaderConfig?.deals}
+                  fallbackLabel={effectiveHeaderConfig?.topbar?.deals_label}
+                  fallbackUrl={effectiveHeaderConfig?.topbar?.deals_link}
+                  compact
+                />
               )}
             </div>
             <div className="flex items-center gap-1.5 flex-shrink-0" style={{ color: "var(--hdr-icon-color, #ED1C24)" }}>
