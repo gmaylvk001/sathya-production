@@ -11,6 +11,7 @@ import {
 } from "react-icons/hi2";
 import HeaderMenuSidebar from "@/components/HeaderMenuSidebar";
 import HeaderOfferTimer from "@/components/HeaderOfferTimer";
+import AnimatedDealsButton from "@/components/header/AnimatedDealsButton";
 
 /**
  * Design A: "Modern Retail" 3-row header layout.
@@ -78,7 +79,7 @@ export default function HeaderModern({
           }}
         >
           <div className="site-container hdr-inner justify-between text-xs py-1.5 gap-4 min-h-[var(--hdr-topbar-h)]">
-            {/* Left: Flash Sale Badge + Message + Deals pill */}
+            {/* Left: Flash Sale Badge + Message */}
             <div className="flex items-center gap-2.5 overflow-hidden min-w-0">
               <span className="text-amber-400 text-sm font-bold shrink-0">⚡</span>
               {topbar?.badge_text && (
@@ -89,17 +90,6 @@ export default function HeaderModern({
               <span className="text-[11px] sm:text-xs truncate font-medium">
                 {topbar?.message}
               </span>
-              {show.deals !== false && topbar?.deals_label && (
-                <Link
-                  href={topbar.deals_link || "/deals-offer"}
-                  className="hidden sm:inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-black font-bold text-[11px] leading-tight shrink-0 transition-opacity hover:opacity-90"
-                  style={{
-                    background: "linear-gradient(135deg, #00b4db 0%, #f44336 55%, #ffc107 100%)",
-                  }}
-                >
-                  🔥 {topbar.deals_label}
-                </Link>
-              )}
             </div>
 
             {/* Right: Stores, Helpline & User */}
@@ -230,21 +220,19 @@ export default function HeaderModern({
 
           {/* Right Icons (Store, Wishlist, Cart) */}
           <div className="hidden sm:flex items-center gap-3 md:gap-5 lg:gap-[28px] shrink-0 ml-auto">
-            {show.store !== false && (
-              <a
-                href="https://sathya.adtarbo.com/stores"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Store Locations"
+            {show.contact !== false && (
+              <Link
+                href="/contact"
+                aria-label="Contact Us"
                 className="hidden md:flex flex-col items-center justify-center min-w-[48px] transition-opacity hover:opacity-80 cursor-pointer"
                 style={{ color: "var(--hdr-icon-color)" }}
-                title="Store Locations"
+                title="Contact Us"
               >
                 <div className="relative flex items-center justify-center w-7 h-7">
-                  <HiOutlineBuildingStorefront className="w-6 h-6" />
+                  <HiOutlinePhone className="w-6 h-6" />
                 </div>
-                <span className="text-[11px] font-medium mt-1 leading-none">Store</span>
-              </a>
+                <span className="text-[11px] font-medium mt-1 leading-none">Contact</span>
+              </Link>
             )}
 
             {show.wishlist !== false && (
@@ -416,7 +404,8 @@ export default function HeaderModern({
                     );
                   }
 
-                  const href = entry.link || entry.href || "/";
+                  const rawHref = entry.link || entry.href || "/";
+                  const href = rawHref === "/blogs" ? "/blog-listing" : rawHref;
                   const isExternal = /^https?:\/\//i.test(href);
                   return (
                     <div
@@ -449,6 +438,23 @@ export default function HeaderModern({
                 })}
               </div>
             </div>
+
+            {show.deals !== false && (
+              <div
+                onMouseEnter={() => {
+                  cancelHide();
+                  setHoveredCategory(null);
+                }}
+                className="flex-shrink-0 h-full flex items-center"
+              >
+                <AnimatedDealsButton
+                  deals={settings.deals}
+                  fallbackLabel={topbar?.deals_label}
+                  fallbackUrl={topbar?.deals_link}
+                  variant="bar"
+                />
+              </div>
+            )}
           </div>
         </div>
       )}

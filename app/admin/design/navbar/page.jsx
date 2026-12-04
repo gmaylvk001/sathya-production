@@ -11,6 +11,7 @@ import {
   FiDroplet,
   FiEye,
   FiClock,
+  FiZap,
 } from "react-icons/fi";
 import { DEFAULT_HEADER_SETTINGS, mergeHeaderSettings } from "@/lib/headerSettings";
 import LivePreview from "@/components/admin/header-builder/LivePreview";
@@ -18,11 +19,13 @@ import DesignTab from "@/components/admin/header-builder/DesignTab";
 import ContentTab from "@/components/admin/header-builder/ContentTab";
 import ColorsTab from "@/components/admin/header-builder/ColorsTab";
 import VisibilityTab from "@/components/admin/header-builder/VisibilityTab";
+import DealsTab from "@/components/admin/header-builder/DealsTab";
 
 const TABS = [
   { id: "design", label: "Design", Icon: FiLayout },
   { id: "content", label: "Content", Icon: FiFileText },
   { id: "colors", label: "Colors", Icon: FiDroplet },
+  { id: "deals", label: "Deals Button", Icon: FiZap },
   { id: "visibility", label: "Visibility", Icon: FiEye },
 ];
 
@@ -289,6 +292,9 @@ export default function HeaderBuilderPage() {
             )}
             {activeTab === "colors" && (
               <ColorsTab settings={draft} onChange={setDraft} />
+            )}
+            {activeTab === "deals" && (
+              <DealsTab settings={draft} onChange={setDraft} />
             )}
             {activeTab === "visibility" && (
               <VisibilityTab settings={draft} onChange={setDraft} />

@@ -16,6 +16,7 @@ import {
 } from "@/lib/categoryCardShapes";
 
 const emptyItem = () => ({
+  categoryId: "",
   image: "",
   imageFile: null,
   imagePreview: "",
@@ -53,6 +54,59 @@ export default function CircleImageCarouselConfigForm({
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
+  const [allCategories, setAllCategories] = useState([]);
+  const [startingPricesByCatId, setStartingPricesByCatId] = useState({});
+
+  const fetchStartingPriceForCategory = async (catId, cardIndex = null) => {
+    if (!catId) return;
+    try {
+      const res = await fetch(`${apiBase}?startingPriceFor=${encodeURIComponent(catId)}`);
+      const data = await res.json();
+      if (data?.success) {
+        setStartingPricesByCatId((prev) => ({
+          ...prev,
+          [catId]: data.startingPrice ?? null,
+        }));
+        if (data.childCategoriesText && cardIndex !== null) {
+          setItems((prev) =>
+            prev.map((it, i) =>
+              i === cardIndex && it.categoryId === catId && !it.subtitle
+                ? { ...it, subtitle: data.childCategoriesText }
+                : it
+            )
+          );
+        }
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    fetch("/api/categories/hierarchy")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.success && Array.isArray(data.categories)) {
+          setAllCategories(data.categories);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const categoryById = new Map(allCategories.map((c) => [String(c._id), c]));
+  const childrenByParentId = new Map();
+  for (const c of allCategories) {
+    const pid = c.parentid && c.parentid !== "none" ? String(c.parentid) : "none";
+    if (!childrenByParentId.has(pid)) childrenByParentId.set(pid, []);
+    childrenByParentId.get(pid).push(c);
+  }
+  // Top-level parents have no parentid (or "none"); subcategories are direct children of top-level parents
+  const topLevelIds = new Set(
+    allCategories
+      .filter((c) => !c.parentid || c.parentid === "none")
+      .map((c) => String(c._id))
+  );
+  const subcategoryOptions = allCategories.filter(
+    (c) => c.parentid && c.parentid !== "none" && topLevelIds.has(String(c.parentid))
+  );
 
   const handleDeleteSet = async (setInstanceId, label) => {
     if (
@@ -102,6 +156,7 @@ export default function CircleImageCarouselConfigForm({
           setItems(
             rows.length
               ? rows.map((it) => ({
+                  categoryId: it.categoryId || "",
                   image: it.image || "",
                   imageFile: null,
                   imagePreview: it.image || "",
@@ -115,6 +170,9 @@ export default function CircleImageCarouselConfigForm({
                 }))
               : [emptyItem()]
           );
+          rows.forEach((it, i) => {
+            if (it.categoryId) fetchStartingPriceForCategory(String(it.categoryId), i);
+          });
         } else {
           setName("");
           setKicker("");
@@ -154,8 +212,8 @@ export default function CircleImageCarouselConfigForm({
         setError(`Card #${i + 1}: Image (PNG, WebP, or AVIF) is required.`);
         return;
       }
-      if (!items[i].imageName.trim()) {
-        setError(`Card #${i + 1}: Category name is required.`);
+      if (!items[i].categoryId && !items[i].imageName.trim()) {
+        setError(`Card #${i + 1}: Please select a subcategory.`);
         return;
       }
     }
@@ -176,11 +234,12 @@ export default function CircleImageCarouselConfigForm({
         "itemsMeta",
         JSON.stringify(
           items.map((it, i) => ({
+            categoryId: it.categoryId || "",
             image: it.image || "",
             imageName: it.imageName.trim(),
             title: it.imageName.trim(),
             subtitle: it.subtitle.trim(),
-            badgeText: it.badgeText.trim(),
+            badgeText: "",
             badgeColor: it.badgeColor || "red",
             bgColor: it.bgColor.trim(),
             slug: it.slug.trim(),
@@ -723,15 +782,15 @@ export default function CircleImageCarouselConfigForm({
                         </label>
                       </div>
 
-                      {item.badgeText && (
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[9px] font-bold mb-1 ${getBadgeClasses(
-                            item.badgeColor
-                          )}`}
-                        >
-                          {item.badgeText}
-                        </span>
-                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[9px] font-bold mb-1 ${getBadgeClasses(
+                          item.badgeColor
+                        )}`}
+                      >
+                        {item.categoryId && startingPricesByCatId[item.categoryId]
+                          ? `Starting ₹${Number(startingPricesByCatId[item.categoryId]).toLocaleString("en-IN")}`
+                          : "Starting ₹ (Auto)"}
+                      </span>
                       <span className="text-[11px] font-bold text-gray-900 line-clamp-1">
                         {item.imageName || `Card #${idx + 1}`}
                       </span>
@@ -769,16 +828,38 @@ export default function CircleImageCarouselConfigForm({
                   <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3 w-full items-start">
                     <div>
                       <label className="block text-xs font-medium text-gray-700 mb-1">
-                        Category Name <span className="text-red-500">*</span>
+                        Subcategory <span className="text-red-500">*</span>
                       </label>
-                      <input
-                        type="text"
-                        value={item.imageName}
-                        onChange={(e) => updateItem(idx, { imageName: e.target.value })}
-                        placeholder="e.g. Air Conditioner"
-                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm focus:border-[#BC2121] focus:outline-none"
-                        required
-                      />
+                      <select
+                        value={item.categoryId || ""}
+                        onChange={(e) => {
+                          const selectedId = e.target.value;
+                          const cat = categoryById.get(selectedId);
+                          if (!cat) {
+                            updateItem(idx, { categoryId: "" });
+                            return;
+                          }
+                          const childNames = (childrenByParentId.get(String(cat._id)) || [])
+                            .map((ch) => ch.category_name)
+                            .filter(Boolean)
+                            .join(", ");
+                          updateItem(idx, {
+                            categoryId: String(cat._id),
+                            imageName: cat.category_name,
+                            slug: cat.category_slug ? `/category/${cat.category_slug}` : item.slug,
+                            subtitle: childNames,
+                          });
+                          fetchStartingPriceForCategory(String(cat._id), idx);
+                        }}
+                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm bg-white focus:border-[#BC2121] focus:outline-none"
+                      >
+                        <option value="">-- Select Subcategory --</option>
+                        {subcategoryOptions.map((sub) => (
+                          <option key={sub._id} value={String(sub._id)}>
+                            {sub.category_name}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     <div>
@@ -796,33 +877,20 @@ export default function CircleImageCarouselConfigForm({
 
                     <div>
                       <label className="block text-xs font-medium text-gray-700 mb-1">
-                        Subtitle (Optional)
+                        Child Categories (Auto Subtitle)
                       </label>
                       <input
                         type="text"
                         value={item.subtitle}
                         onChange={(e) => updateItem(idx, { subtitle: e.target.value })}
-                        placeholder="e.g. Split & Inverter ACs"
-                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm focus:border-[#BC2121] focus:outline-none"
+                        placeholder="Auto-fetched from child categories"
+                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm bg-gray-50 focus:border-[#BC2121] focus:outline-none"
                       />
                     </div>
 
                     <div>
                       <label className="block text-xs font-medium text-gray-700 mb-1">
-                        Offer Badge Text (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={item.badgeText}
-                        onChange={(e) => updateItem(idx, { badgeText: e.target.value })}
-                        placeholder="e.g. Up to 45% Off"
-                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-sm focus:border-[#BC2121] focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">
-                        Badge Color
+                        Starting Price Badge Color
                       </label>
                       <select
                         value={item.badgeColor}
@@ -835,6 +903,9 @@ export default function CircleImageCarouselConfigForm({
                           </option>
                         ))}
                       </select>
+                      <p className="text-[10px] text-gray-400 mt-1">
+                        Auto-fetches lowest price (&gt; ₹5,000 for Refrigerator, AC, Washing Machine &amp; Dishwasher; &gt; ₹4,000 for Television/TV; &gt; ₹2,000 for others).
+                      </p>
                     </div>
 
                     <div>

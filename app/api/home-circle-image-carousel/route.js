@@ -3,14 +3,27 @@ import dbConnect from "@/lib/db";
 import HomeCircleImageCarousel from "@/models/homeCircleImageCarousel";
 import HomePage from "@/models/homePage";
 import { saveCircleImageCarouselImage } from "@/lib/circleImageCarouselUpload";
+import { enrichCategoryCardItems } from "@/lib/enrichCategoryCards";
 
 /**
- * GET /api/home-circle-image-carousel?instanceId= | ?configId=
+ * GET /api/home-circle-image-carousel?instanceId= | ?configId= | ?startingPriceFor=
  */
 export async function GET(req) {
   try {
     await dbConnect();
     const { searchParams } = new URL(req.url);
+    const startingPriceFor = searchParams.get("startingPriceFor");
+    if (startingPriceFor) {
+      const [enriched] = await enrichCategoryCardItems([{ categoryId: startingPriceFor }]);
+      return NextResponse.json(
+        {
+          success: true,
+          startingPrice: enriched?.startingPrice ?? null,
+          childCategoriesText: enriched?.childCategoriesText || "",
+        },
+        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+      );
+    }
     const instanceId = searchParams.get("instanceId");
     const configId = searchParams.get("configId");
     const activeOnly = searchParams.get("activeOnly") === "1";
@@ -99,6 +112,7 @@ export async function POST(req) {
       const slugVal = String(item.slug || item.url || "").trim();
       const titleVal = String(item.title || item.imageName || "").trim();
       items.push({
+        categoryId: String(item.categoryId || "").trim(),
         image,
         imageName: titleVal,
         title: titleVal,

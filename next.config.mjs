@@ -1,5 +1,5 @@
-const assetFallbackUrl = (process.env.NEXT_PUBLIC_ASSET_FALLBACK_URL || "https://estore.bharathelectronics.in").replace(/\/+$/, "");
-let assetHostname = "estore.bharathelectronics.in";
+const assetFallbackUrl = (process.env.NEXT_PUBLIC_ASSET_FALLBACK_URL || "https://sathya.store").replace(/\/+$/, "");
+let assetHostname = "sathya.store";
 try {
   assetHostname = new URL(assetFallbackUrl).hostname;
 } catch (e) { }
@@ -91,18 +91,8 @@ const nextConfig = {
         pathname: "/uploads/**",
       },
       {
-        protocol: "https",
-        hostname: "bea.thamirabaranithiruvizha.in",
-        pathname: "/uploads/**",
-      },
-      {
         protocol: assetFallbackUrl.startsWith("http:") ? "http" : "https",
         hostname: assetHostname,
-        pathname: "/uploads/**",
-      },
-      {
-        protocol: "http",
-        hostname: "213.165.95.239",
         pathname: "/uploads/**",
       },
     ],
@@ -270,26 +260,17 @@ const nextConfig = {
         destination: "/all/stores",
         permanent: true,
       },
-      // Legacy category-division pages (MySQL category_division table not fully migrated)
+      // Legacy 3-segment product URLs: /category/:subcategory/:childCategory/:productSlug -> /product/:productSlug
       {
-        source: "/category-division/mobiles-wearables",
-        destination: "/search?query=mobile",
-        permanent: false,
+        source: "/category/:slug((?!brand$)[^/]+)/:sub_slug/:sub_slug_one",
+        destination: "/product/:sub_slug_one",
+        statusCode: 301,
       },
+      // Legacy category-division pages -> new collection product listing pages
       {
-        source: "/category-division/tv-accessories",
-        destination: "/search?query=tv",
-        permanent: false,
-      },
-      {
-        source: "/category-division/appliances",
-        destination: "/search?query=appliances",
-        permanent: false,
-      },
-      {
-        source: "/category-division/home-theatre-speakers",
-        destination: "/search?query=speaker",
-        permanent: false,
+        source: "/category-division/:slug",
+        destination: "/collection/:slug",
+        statusCode: 301,
       },
     ];
   },

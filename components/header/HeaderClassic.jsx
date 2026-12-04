@@ -11,6 +11,7 @@ import {
 } from "react-icons/hi2";
 import HeaderMenuSidebar from "@/components/HeaderMenuSidebar";
 import HeaderOfferTimer from "@/components/HeaderOfferTimer";
+import AnimatedDealsButton from "@/components/header/AnimatedDealsButton";
 import DealsPdfButton from "@/components/deals-offer/DealsPdfButton";
 
 /**
@@ -107,16 +108,12 @@ export default function HeaderClassic({
           <div className="flex items-center gap-4 lg:gap-[28px] shrink-0 ml-auto">
             {/* Deals Pill */}
             {show.deals !== false && showDealsButton && (
-              <Link
-                href={topbar?.deals_link || "/deals-offer"}
-                aria-label="View Deals & Special Offers"
-                className="hidden sm:inline-flex items-center justify-center px-3.5 py-1.5 rounded-md text-[#000000] font-bold text-[13px] leading-tight transition-all duration-200 shadow-xs hover:opacity-95 active:scale-95 shrink-0"
-                style={{
-                  background: "linear-gradient(135deg, #00b4db 0%, #f44336 55%, #ffc107 100%)",
-                }}
-              >
-                {topbar?.deals_label || "Deals"}
-              </Link>
+              <AnimatedDealsButton
+                deals={settings.deals}
+                fallbackLabel={topbar?.deals_label}
+                fallbackUrl={topbar?.deals_link}
+                className="hidden sm:inline-flex"
+              />
             )}
 
             {/* Pincode / Region */}
@@ -368,7 +365,8 @@ export default function HeaderClassic({
                     );
                   }
 
-                  const href = entry.link || entry.href || "/";
+                  const rawHref = entry.link || entry.href || "/";
+                  const href = rawHref === "/blogs" ? "/blog-listing" : rawHref;
                   const isExternal = /^https?:\/\//i.test(href);
                   return (
                     <div

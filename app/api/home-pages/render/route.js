@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import { resolveHomePageComponents } from "@/lib/homePageComponents/resolvePageComponents";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 /**
  * GET /api/home-pages/render
  * Returns storefront-ready Home Page Builder components in admin order.
@@ -20,7 +23,7 @@ export async function GET(req) {
     const result = await resolveHomePageComponents(region);
     return NextResponse.json(result, {
       headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
       },
     });
   } catch (err) {

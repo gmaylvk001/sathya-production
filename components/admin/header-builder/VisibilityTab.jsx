@@ -14,14 +14,12 @@ function SwitchRow({ label, helper, checked, onChange }) {
         role="switch"
         aria-checked={Boolean(checked)}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-          checked ? "bg-red-600" : "bg-gray-300"
-        }`}
+        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${checked ? "bg-red-600" : "bg-gray-300"
+          }`}
       >
         <span
-          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
-            checked ? "translate-x-5" : "translate-x-0"
-          }`}
+          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${checked ? "translate-x-5" : "translate-x-0"
+            }`}
         />
       </button>
     </label>
@@ -77,10 +75,19 @@ export default function VisibilityTab({ settings, onChange }) {
         />
 
         <SwitchRow
-          label="Deals Pill"
-          helper="Promotional Deals quick link button"
-          checked={show.deals !== false}
-          onChange={(val) => toggleShow("deals", val)}
+          label="Deals Button"
+          helper="Animated promotional Deals button in the header"
+          checked={settings.deals?.enabled !== false && show.deals !== false}
+          onChange={(val) =>
+            onChange({
+              ...settings,
+              deals: { ...settings.deals, enabled: val },
+              main: {
+                ...settings.main,
+                show: { ...show, deals: val },
+              },
+            })
+          }
         />
 
         <SwitchRow

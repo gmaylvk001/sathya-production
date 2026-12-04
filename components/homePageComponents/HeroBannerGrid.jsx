@@ -45,8 +45,8 @@ function BannerPicture({ desktopImage, mobileImage, alt = "Hero banner", priorit
         src={desktopSrc}
         alt={alt}
         loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "low"}
-        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        decoding={priority ? "sync" : "async"}
         className={`w-full h-full object-cover ${imgPositionClass} transition-transform duration-300 group-hover:scale-[1.02]`}
         draggable={false}
       />

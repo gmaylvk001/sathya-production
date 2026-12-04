@@ -15,6 +15,7 @@ import { getBestPriceData } from "@/lib/offers/bestPriceUtils";
 import { BankOffersModal } from "@/components/ProductOffersSection";
 import { isMovementAllowed as checkMovementAllowed } from "@/lib/addCartConfig";
 import AvailableInStoreNotice from "@/components/product/AvailableInStoreNotice";
+import useUniletCollectionAvailability from "@/hooks/useUniletCollectionAvailability";
 
 export default function ProductCard({
   product,
@@ -27,6 +28,25 @@ export default function ProductCard({
   const [currentImg, setCurrentImg] = useState(product?.imgSrc || "/uploads/products/placeholder.jpg");
   const [imgLoaded, setImgLoaded] = useState(false);
   const [retryFailed, setRetryFailed] = useState(false);
+  const ownerItemCode =
+    product?.item_code ||
+    product?.product_item_code ||
+    product?.rawProduct?.item_code ||
+    "";
+  const {
+    active: uniletAvailabilityActive,
+    hideUnavailable: uniletHideUnavailable,
+    available: uniletDeliveryAvailable,
+    loading: uniletAvailabilityLoading,
+  } = useUniletCollectionAvailability(ownerItemCode);
+  const showUniletAvailabilityLabel =
+    uniletAvailabilityActive && !uniletAvailabilityLoading;
+  const uniletNotAvailable =
+    uniletAvailabilityActive && uniletDeliveryAvailable === false;
+  const shouldHideUniletUnavailableCard =
+    uniletHideUnavailable &&
+    !uniletAvailabilityLoading &&
+    uniletDeliveryAvailable === false;
 
   React.useEffect(() => {
     setCurrentImg(product?.imgSrc || "/uploads/products/placeholder.jpg");
@@ -103,6 +123,8 @@ export default function ProductCard({
       onProductClick(product);
     }
   };
+
+  if (shouldHideUniletUnavailableCard) return null;
 
   const variantMap = {
     default: {
@@ -215,23 +237,34 @@ export default function ProductCard({
           priceClass={compactMobile ? "text-[13px] sm:text-base" : variantClasses.price}
         />
 
-        {/* Stock Row — any qty > 0 shows In Stock (no low-qty Sold Out Online on cards) */}
-        <div className="flex items-center gap-1 mt-0.5 mb-1.5">
-          {isInStock ? (
-            <>
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
-              <span className="text-[10px] sm:text-xs font-medium text-emerald-600">
-                In Stock
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500 flex-shrink-0" />
-              <span className="text-[10px] sm:text-xs font-medium text-rose-600">
-                Out of Stock
-              </span>
-            </>
-          )}
+        {/* Stock Row — Karnataka Unilet availability on the right when flag On */}
+        <div className="flex items-center justify-between gap-1 mt-0.5 mb-1.5">
+          <div className="flex items-center gap-1 min-w-0">
+            {isInStock ? (
+              <>
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                <span className="text-[10px] sm:text-xs font-medium text-emerald-600">
+                  In Stock
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-500 flex-shrink-0" />
+                <span className="text-[10px] sm:text-xs font-medium text-rose-600">
+                  Out of Stock
+                </span>
+              </>
+            )}
+          </div>
+          {showUniletAvailabilityLabel ? (
+            <span
+              className={`text-[9px] sm:text-[10px] font-semibold whitespace-nowrap flex-shrink-0 ${
+                uniletDeliveryAvailable ? "text-emerald-600" : "text-rose-600"
+              }`}
+            >
+              {uniletDeliveryAvailable ? "Delivery Available" : "Not Available"}
+            </span>
+          ) : null}
         </div>
 
         <div
@@ -254,10 +287,11 @@ export default function ProductCard({
               productName={name}
               productSlug={slug}
               checkMovement={true}
+              disabled={uniletNotAvailable}
             />
           )}
 
-          {bestPriceData ? (
+          {bestPriceData && !uniletAvailabilityActive ? (
             <BestPriceStrip
               effectivePrice={bestPriceData.bestPrice}
               onOffersClick={() => setIsOffersModalOpen(true)}

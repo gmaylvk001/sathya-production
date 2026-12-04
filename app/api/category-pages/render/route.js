@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db";
 import { resolveCategoryPageComponents } from "@/lib/categoryPageComponents/resolvePageComponents";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 /**
  * GET /api/category-pages/render?categoryId=&pageType= OR ?slug=&pageType=
  */
@@ -32,7 +35,11 @@ export async function GET(req) {
       region,
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+      },
+    });
   } catch (err) {
     const message = err?.message || "Failed to render category page";
     const status =

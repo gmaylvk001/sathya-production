@@ -58,6 +58,65 @@ export async function GET(req) {
       listQuery.region = normalizeRegion(reqRegion);
     }
 
+    const stockStatusRaw = String(
+      searchParams.get("stock_status") || searchParams.get("stockStatus") || ""
+    ).trim();
+    const stockStatusFilter =
+      stockStatusRaw === "In Stock" || stockStatusRaw === "Out of Stock"
+        ? stockStatusRaw
+        : "";
+
+    // Match stock_status, and rows missing status fall back to stock qty.
+    if (stockStatusFilter === "In Stock") {
+      listQuery.$and = [
+        ...(listQuery.$and || []),
+        {
+          $or: [
+            { stock_status: "In Stock" },
+            {
+              $and: [
+                {
+                  $or: [
+                    { stock_status: { $exists: false } },
+                    { stock_status: null },
+                    { stock_status: "" },
+                  ],
+                },
+                { stock: { $gt: 0 } },
+              ],
+            },
+          ],
+        },
+      ];
+    } else if (stockStatusFilter === "Out of Stock") {
+      listQuery.$and = [
+        ...(listQuery.$and || []),
+        {
+          $or: [
+            { stock_status: "Out of Stock" },
+            {
+              $and: [
+                {
+                  $or: [
+                    { stock_status: { $exists: false } },
+                    { stock_status: null },
+                    { stock_status: "" },
+                  ],
+                },
+                {
+                  $or: [
+                    { stock: { $lte: 0 } },
+                    { stock: { $exists: false } },
+                    { stock: null },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ];
+    }
+
     // Paginated list for Unilet Products admin page (?page=&limit=)
     // Without page/limit, keep full list for other callers (e.g. Product List flags).
     const pageRaw = searchParams.get("page");
@@ -105,6 +164,7 @@ export async function GET(req) {
         limit,
         totalPages: Math.max(1, Math.ceil(count / limit)),
         data: list,
+        stock_status: stockStatusFilter || "all",
       });
     }
 
@@ -129,7 +189,12 @@ export async function GET(req) {
       });
     }
 
-    return NextResponse.json({ success: true, count: list.length, data: list });
+    return NextResponse.json({
+      success: true,
+      count: list.length,
+      data: list,
+      stock_status: stockStatusFilter || "all",
+    });
   } catch (err) {
     console.error("GET /api/admin/owner-product error:", err);
     return NextResponse.json(
