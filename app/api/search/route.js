@@ -16,7 +16,14 @@ import FilterGroup from "@/models/ecom_filter_group_infos";
 
 import mongoose from "mongoose";
 
-import { buildSearchOrConditions, scoreProductMatch, getBrandSearchConstraints, parseSearchPriceIntent } from "@/lib/searchMatch";
+import {
+  buildSearchOrConditions,
+  scoreProductMatch,
+  getBrandSearchConstraints,
+  parseSearchPriceIntent,
+  hasMobileHandsetSearchIntent,
+  findMobilesHandsetCategory,
+} from "@/lib/searchMatch";
 
 import { getActiveBrandsForSearch } from "@/lib/brandSearch";
 
@@ -339,13 +346,23 @@ export async function GET(req) {
 
 
 
-    const hasCategoryConstraint =
+    let hasCategoryConstraint =
 
       !isAllCat || categoryIdsRaw.length > 0 || subcategoryIdsRaw.length > 0;
 
     let targetCatDocs = [];
 
     let explicitCategoryUnmatched = false;
+
+    // "mobile phone" / "mobiles" → lock to Mobiles & Wearables → Mobiles (not wearables/earbuds)
+    // Skip when the user already chose a sidebar category/subcategory.
+    if (!hasCategoryConstraint && query && hasMobileHandsetSearchIntent(query)) {
+      const mobilesDoc = await findMobilesHandsetCategory(Category);
+      if (mobilesDoc) {
+        targetCatDocs.push(mobilesDoc);
+        hasCategoryConstraint = true;
+      }
+    }
 
 
 

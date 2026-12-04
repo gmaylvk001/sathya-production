@@ -461,6 +461,8 @@ export default function DealOfTheDaySection({ config }) {
                 <img
                   src={img}
                   alt={product.name}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-contain p-5 sm:p-8"
                 />
               ) : (

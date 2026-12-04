@@ -1179,7 +1179,24 @@ export default function CheckoutPage() {
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [addressModalType, setAddressModalType] = useState('shipping');
   const [editAddressId, setEditAddressId] = useState(null);
+  const [addressPickError, setAddressPickError] = useState("");
   const [paymentMethod, setPaymentMethod] = useState('online');
+
+  useEffect(() => {
+    if (shippingAddressId) {
+      setAddressPickError((prev) =>
+        prev && /billing/i.test(prev) ? prev : ""
+      );
+    }
+  }, [shippingAddressId]);
+
+  useEffect(() => {
+    if (billingAddressId || billingSameAsShipping) {
+      setAddressPickError((prev) =>
+        prev && /billing/i.test(prev) ? "" : prev
+      );
+    }
+  }, [billingAddressId, billingSameAsShipping]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1951,12 +1968,38 @@ export default function CheckoutPage() {
     };
   };
 
+  const getCartCategoryHints = () => {
+    const hints = [];
+    for (const item of cartItems || []) {
+      [
+        item.sub_category_new_name,
+        item.product_type,
+        item.categoryName,
+        item.category_name,
+        item.category_new,
+        item.category,
+        item.sub_category,
+        item.name,
+        item.product_name,
+      ].forEach((v) => {
+        const s = String(v || "").trim();
+        if (s) hints.push(s);
+      });
+    }
+    return Array.from(new Set(hints));
+  };
+
   const createRazorpayOrder = async (amount, orderNumber) => {
+    const product_ids = (cartItems || [])
+      .map((item) => resolveCartProductId(item))
+      .filter(Boolean);
     const res = await fetch('/api/create-razorpay-order', {
       method: 'POST', headers: getAuthHeaders(),
       body: JSON.stringify({
         amount: Math.round(amount * 100),
         order_number: orderNumber || undefined,
+        product_ids,
+        categories: getCartCategoryHints(),
       }),
     });
     return await res.json();
@@ -1979,6 +2022,7 @@ export default function CheckoutPage() {
       throw new Error(errMsg);
     }
     const { order } = orderResponse;
+    const appliedOfferId = orderResponse.applied_offer_id || null;
     return new Promise((resolve, reject) => {
       const options = {
         key: RAZORPAY_KEY || process.env.NEXT_PUBLIC_RAZORPAY_TEST_KEY,
@@ -2009,6 +2053,11 @@ export default function CheckoutPage() {
         theme: { color: '#dc2626' },
         modal: { ondismiss: () => { setIsSubmitting(false); reject(new Error('Payment window closed')); } },
       };
+
+      // Only show/apply the category-matched Razorpay offer (not title-based).
+      if (appliedOfferId) {
+        options.offers = [appliedOfferId];
+      }
 
       if (isEmi) {
         if (IS_RAZORPAY_TEST_MODE) {
@@ -2186,6 +2235,14 @@ export default function CheckoutPage() {
     }
   };
 
+  const scrollToCheckoutSection = (elementId) => {
+    if (typeof document === "undefined") return;
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    // Keep target above the mobile sticky Continue bar.
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
   const handleSubmit = async (e) => {
     e?.preventDefault();
 
@@ -2228,21 +2285,32 @@ export default function CheckoutPage() {
 
       if (formData.deliveryType === 'store' && !formData.selectedStore) {
         toast.error('Please select a pickup store before continuing to payment.');
+        scrollToCheckoutSection("delivery-options-section");
         return;
       }
 
       if (!shippingAddress) {
-        toast.error(
+        const msg =
           formData.deliveryType === 'store'
             ? 'Please select or add an address before continuing to payment.'
-            : 'Please select a shipping address before continuing to payment.'
-        );
+            : 'Please select a shipping address before continuing to payment.';
+        setAddressPickError(msg);
+        toast.error(msg);
+        scrollToCheckoutSection("checkout-shipping-address");
         return;
       }
       if (!billingAddress) {
-        toast.error('Please select a billing address before continuing to payment.');
+        const msg = 'Please select a billing address before continuing to payment.';
+        setAddressPickError(msg);
+        toast.error(msg);
+        scrollToCheckoutSection(
+          billingSameAsShipping
+            ? "checkout-shipping-address"
+            : "checkout-billing-address"
+        );
         return;
       }
+      setAddressPickError("");
 
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!formData.email || !emailRegex.test(formData.email)) {
@@ -2731,7 +2799,14 @@ export default function CheckoutPage() {
               {(formData.deliveryType === 'home' || formData.deliveryType === 'store') && (
                 <div className="mt-6 space-y-4">
                   {/* Shipping Address Box */}
-                  <div className="border border-gray-200 rounded-xl p-5 bg-white shadow-sm">
+                  <div
+                    id="checkout-shipping-address"
+                    className={`border rounded-xl p-5 bg-white shadow-sm scroll-mt-28 ${
+                      addressPickError && !/billing/i.test(addressPickError)
+                        ? "border-red-400 ring-1 ring-red-200"
+                        : "border-gray-200"
+                    }`}
+                  >
                     <div className="flex justify-between items-center mb-3">
                       <div>
                         <h3 className="font-semibold text-gray-800 flex items-center gap-2">
@@ -2783,10 +2858,19 @@ export default function CheckoutPage() {
                         </div>
                       );
                     })() : (
-                      <div className="py-4 text-center border-2 border-dashed border-gray-200 rounded-lg">
+                      <div className={`py-4 text-center border-2 border-dashed rounded-lg ${
+                        addressPickError && !/billing/i.test(addressPickError)
+                          ? "border-red-300 bg-red-50/40"
+                          : "border-gray-200"
+                      }`}>
                         <p className="text-sm text-gray-500 mb-2">Kindly add a Shipping Address</p>
                         <button type="button" onClick={() => { setAddressModalType('new'); setShowAddressModal(true); }} className="text-red-600 text-sm font-medium hover:underline">+ Add Address</button>
                       </div>
+                    )}
+                    {addressPickError && !/billing/i.test(addressPickError) && (
+                      <p role="alert" className="mt-3 text-sm font-medium text-red-600">
+                        {addressPickError}
+                      </p>
                     )}
                   </div>
 
@@ -2802,7 +2886,14 @@ export default function CheckoutPage() {
 
                   {/* Billing Address Box */}
                   {!billingSameAsShipping && (
-                    <div className="border border-gray-200 rounded-xl p-5 bg-white shadow-sm">
+                    <div
+                      id="checkout-billing-address"
+                      className={`border rounded-xl p-5 bg-white shadow-sm scroll-mt-28 ${
+                        /billing/i.test(addressPickError || "")
+                          ? "border-red-400 ring-1 ring-red-200"
+                          : "border-gray-200"
+                      }`}
+                    >
                       <div className="flex justify-between items-start mb-4">
                         <h3 className="font-semibold text-gray-800 flex items-center gap-2">
                           Billing Address
@@ -2824,10 +2915,19 @@ export default function CheckoutPage() {
                           </div>
                         );
                       })() : (
-                        <div className="py-4 text-center border-2 border-dashed border-gray-200 rounded-lg">
+                        <div className={`py-4 text-center border-2 border-dashed rounded-lg ${
+                          /billing/i.test(addressPickError || "")
+                            ? "border-red-300 bg-red-50/40"
+                            : "border-gray-200"
+                        }`}>
                           <p className="text-sm text-gray-500 mb-2">Kindly add a Billing Address</p>
                           <button type="button" onClick={() => { setAddressModalType('new'); setShowAddressModal(true); }} className="text-red-600 text-sm font-medium hover:underline">+ Add Address</button>
                         </div>
+                      )}
+                      {/billing/i.test(addressPickError || "") && (
+                        <p role="alert" className="mt-3 text-sm font-medium text-red-600">
+                          {addressPickError}
+                        </p>
                       )}
                     </div>
                   )}
@@ -3582,6 +3682,11 @@ export default function CheckoutPage() {
         {hasPincodeMismatch && (
           <p className="mb-2 text-[11px] text-red-600 leading-snug font-medium">
             Delivery pincode ({normDeliveryPin}) does not match location pincode ({normHeaderPin}).
+          </p>
+        )}
+        {addressPickError && (
+          <p className="mb-2 text-[11px] text-red-600 leading-snug font-medium">
+            {addressPickError}
           </p>
         )}
         <div className="flex items-center justify-between gap-3">

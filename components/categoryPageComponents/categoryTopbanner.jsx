@@ -149,8 +149,8 @@ export default function CategoryTopBanner({
         <img
           src={imageSrc}
           alt={current.heading || "Top banner"}
-          fetchPriority="high"
-          loading="eager"
+          fetchPriority={safeIndex === 0 ? "high" : "low"}
+          loading={safeIndex === 0 ? "eager" : "lazy"}
           decoding="async"
           className={imgClass}
         />

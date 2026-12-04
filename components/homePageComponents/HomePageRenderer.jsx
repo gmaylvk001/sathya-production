@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRegion } from "@/context/RegionContext";
 import { COMPONENT_TYPES } from "@/lib/categoryPageComponents/registry";
 import CategoryTopBanner from "@/components/categoryPageComponents/categoryTopbanner";
@@ -12,15 +13,16 @@ import CategoryBannerGrid from "@/components/categoryPageComponents/categoryBann
 import CategoryImageColumns from "@/components/categoryPageComponents/categoryImageColumns";
 import CategorySingleBannerProducts from "@/components/categoryPageComponents/categorySingleBannerProducts";
 import CategoryBrandCarousel from "@/components/categoryPageComponents/categoryBrandCarousel";
-import CategoryImageHotspotBanner from "@/components/categoryPageComponents/categoryImageHotspotBanner";
-import CategoryContentBlock from "@/components/categoryPageComponents/categoryContent";
 import CategorySplitBanner from "@/components/categoryPageComponents/categorySplitBanner";
 import CategoryCircleImageCarousel from "@/components/categoryPageComponents/categoryCircleImageCarousel";
 import CategorySuperCategories from "@/components/categoryPageComponents/CategorySuperCategories";
-import CategoryWhyBuyReasons from "@/components/categoryPageComponents/CategoryWhyBuyReasons";
-import TrendingVideoSection from "@/components/TrendingVideoSection";
-import DealOfTheDaySection from "@/components/homePageComponents/DealOfTheDaySection";
 import { filterHomeInStockProducts } from "@/components/product/AvailableInStoreNotice";
+
+const CategoryImageHotspotBanner = dynamic(() => import("@/components/categoryPageComponents/categoryImageHotspotBanner"), { ssr: true });
+const CategoryContentBlock = dynamic(() => import("@/components/categoryPageComponents/categoryContent"), { ssr: true });
+const CategoryWhyBuyReasons = dynamic(() => import("@/components/categoryPageComponents/CategoryWhyBuyReasons"), { ssr: true });
+const TrendingVideoSection = dynamic(() => import("@/components/TrendingVideoSection"), { ssr: false });
+const DealOfTheDaySection = dynamic(() => import("@/components/homePageComponents/DealOfTheDaySection"), { ssr: true });
 
 // In-memory cache to prevent layout shift and avoid re-fetching on client navigation
 const homeRenderCache = new Map();

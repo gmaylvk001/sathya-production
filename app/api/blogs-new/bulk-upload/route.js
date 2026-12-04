@@ -90,6 +90,38 @@ function parseRawSqlDump(text) {
   return rows;
 }
 
+/** Parse JSON upload: array, or { blogs|data|items|records: [...] } */
+function parseJsonRows(text, fileName = "") {
+  const trimmed = String(text || "").replace(/^\uFEFF/, "").trim();
+  if (!trimmed) return null;
+  const looksJson =
+    /\.json$/i.test(fileName) ||
+    trimmed.startsWith("[") ||
+    trimmed.startsWith("{");
+  if (!looksJson) return null;
+
+  let parsed;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    throw new Error("Invalid JSON file. Expected a JSON array of blog objects.");
+  }
+
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === "object") {
+    const nested =
+      parsed.blogs ||
+      parsed.data ||
+      parsed.items ||
+      parsed.records ||
+      parsed.rows;
+    if (Array.isArray(nested)) return nested;
+  }
+  throw new Error(
+    'JSON must be an array of objects, or { "blogs": [ ... ] } / { "data": [ ... ] }.'
+  );
+}
+
 export async function POST(req) {
   try {
     await dbConnect();
@@ -99,33 +131,54 @@ export async function POST(req) {
 
     if (!file) {
       return NextResponse.json(
-        { success: false, error: "No Excel or CSV file uploaded" },
+        { success: false, error: "No Excel, CSV, or JSON file uploaded" },
         { status: 400 }
       );
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const fileName = file.name || "";
     let rows = [];
 
     // Check if the file is a text-based TSV / MySQL dump
     const asText = buffer.toString("utf8");
-    const rawSqlRows = parseRawSqlDump(asText);
 
-    if (rawSqlRows && rawSqlRows.length > 0) {
-      rows = rawSqlRows;
-    } else {
-      // Standard Excel (.xlsx, .xls) or standard CSV with headers
-      const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true });
-      const firstSheetName = workbook.SheetNames[0];
-      if (!firstSheetName) {
+    // 1) JSON first (before XLSX, which mis-reads .json)
+    let parsedAsJson = false;
+    try {
+      const jsonRows = parseJsonRows(asText, fileName);
+      if (jsonRows !== null) {
+        rows = jsonRows;
+        parsedAsJson = true;
+      }
+    } catch (jsonErr) {
+      if (/\.json$/i.test(fileName)) {
         return NextResponse.json(
-          { success: false, error: "Spreadsheet sheet is empty" },
+          { success: false, error: jsonErr.message || "Invalid JSON file" },
           { status: 400 }
         );
       }
+    }
 
-      const sheet = workbook.Sheets[firstSheetName];
-      rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+    if (!parsedAsJson && !rows.length) {
+      const rawSqlRows = parseRawSqlDump(asText);
+
+      if (rawSqlRows && rawSqlRows.length > 0) {
+        rows = rawSqlRows;
+      } else {
+        // Standard Excel (.xlsx, .xls) or standard CSV with headers
+        const workbook = XLSX.read(buffer, { type: "buffer", cellDates: true });
+        const firstSheetName = workbook.SheetNames[0];
+        if (!firstSheetName) {
+          return NextResponse.json(
+            { success: false, error: "Spreadsheet sheet is empty" },
+            { status: 400 }
+          );
+        }
+
+        const sheet = workbook.Sheets[firstSheetName];
+        rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+      }
     }
 
     if (!rows || rows.length === 0) {

@@ -216,6 +216,168 @@
   }
 }
 
+/* ============================================================================
+   Animated Deals Button
+   ============================================================================ */
+@keyframes hdrDealsSweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+
+  45%,
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+@keyframes hdrDealsPulse {
+
+  0%,
+  100% {
+    box-shadow: 0 2px 10px rgba(255, 65, 108, 0.28), 0 0 0 0 rgba(255, 255, 255, 0.25);
+  }
+
+  50% {
+    box-shadow: 0 4px 16px rgba(255, 75, 43, 0.45), 0 0 0 4px rgba(255, 255, 255, 0);
+  }
+}
+
+@keyframes hdrDealsFloat {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes hdrDealsGradient {
+  0% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes hdrDealsDotPing {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+
+  75%,
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.hdr-deals-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
+  transition: transform 0.2s ease, box-shadow 0.25s ease, filter 0.2s ease;
+  isolation: isolate;
+}
+
+.hdr-deals-btn:hover {
+  transform: scale(1.045);
+  box-shadow: 0 6px 18px rgba(255, 65, 108, 0.36);
+  filter: brightness(1.04);
+}
+
+.hdr-deals-btn-bar {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.hdr-deals-btn-bar:hover {
+  transform: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  filter: brightness(1.08);
+}
+
+.hdr-deals-btn:active {
+  transform: scale(0.96);
+}
+
+.hdr-deals-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(110deg,
+      transparent 15%,
+      rgba(255, 255, 255, 0.42) 50%,
+      transparent 85%);
+  transform: translateX(-140%) skewX(-20deg);
+  animation: hdrDealsSweep 3.4s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hdr-deals-anim-shimmer_pulse {
+  animation: hdrDealsPulse 2.8s ease-in-out infinite;
+}
+
+.hdr-deals-anim-glow_pulse {
+  animation: hdrDealsPulse 2.4s ease-in-out infinite;
+}
+
+.hdr-deals-anim-float_shimmer {
+  animation: hdrDealsFloat 3s ease-in-out infinite;
+}
+
+.hdr-deals-anim-gradient_flow {
+  background-size: 200% 200%;
+  animation: hdrDealsGradient 4s ease infinite;
+}
+
+.hdr-deals-dot {
+  position: relative;
+  display: inline-flex;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #fde047;
+  flex-shrink: 0;
+}
+
+.hdr-deals-dot-ping {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: #fef08a;
+  animation: hdrDealsDotPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .hdr-deals-shine::after,
+  .hdr-deals-anim-shimmer_pulse,
+  .hdr-deals-anim-glow_pulse,
+  .hdr-deals-anim-float_shimmer,
+  .hdr-deals-anim-gradient_flow,
+  .hdr-deals-dot-ping {
+    animation: none;
+  }
+}
+
 /* BUG-002 Isolated Mobile Search Bar Layout (<= 767px / Mobile View) */
 .header-search--mobile {
   display: flex;
