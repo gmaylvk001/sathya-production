@@ -4,11 +4,10 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useRegion } from "@/context/RegionContext";
 import { isKarnatakaPincode } from "@/lib/regionHelper";
-
-function isCollectionListingPath(pathname) {
-  const p = String(pathname || "");
-  return p === "/collection" || p.startsWith("/collection/");
-}
+import {
+  getUniletAvailabilityPathPolicy,
+  resolveUniletAvailabilityFlags,
+} from "@/lib/uniletAvailabilityScope";
 
 /** Shared flag fetch so many cards only hit the API once. */
 let flagPromise = null;
@@ -104,16 +103,20 @@ function requestCodeExists(code) {
 }
 
 /**
- * Collection + Karnataka:
- * - UniletProductAvailablityShow=On → show Delivery Available / Not Available UI
- * - UniletProductCardHideAvailablityShow=On → hide Not Available cards
+ * Karnataka availability on listing cards:
+ * - /collection/*:
+ *   - UniletProductAvailablityShow=On → show Delivery Available / Not Available UI
+ *   - UniletProductCardHideAvailablityShow=On → hide Not Available cards
+ * - /search/*:
+ *   - UniletProductAvailablityShow=On → show Delivery Available / Not Available UI
+ *   - UniletProductCardHideAvailablityShow is ignored (unavailable cards stay visible)
  *
  * @returns {{ active: boolean, hideUnavailable: boolean, available: boolean|null, loading: boolean }}
  */
 export default function useUniletCollectionAvailability(itemCode) {
   const pathname = usePathname();
   const { pincode, region } = useRegion();
-  const isCollection = isCollectionListingPath(pathname);
+  const isSupportedPath = getUniletAvailabilityPathPolicy(pathname).supported;
   const isKarnataka =
     isKarnatakaPincode(pincode) ||
     String(region || "").trim().toLowerCase() === "karnataka";
@@ -129,7 +132,7 @@ export default function useUniletCollectionAvailability(itemCode) {
     let cancelled = false;
 
     async function run() {
-      if (!isCollection || !isKarnataka) {
+      if (!isSupportedPath || !isKarnataka) {
         if (!cancelled) {
           setActive(false);
           setHideUnavailable(false);
@@ -143,8 +146,7 @@ export default function useUniletCollectionAvailability(itemCode) {
       const flags = await fetchAvailabilityFlags();
       if (cancelled) return;
 
-      const showOn = Boolean(flags?.enabled);
-      const hideOn = Boolean(flags?.hideUnavailable);
+      const { showOn, hideOn } = resolveUniletAvailabilityFlags(pathname, flags);
 
       if (!showOn && !hideOn) {
         setActive(false);
@@ -173,7 +175,7 @@ export default function useUniletCollectionAvailability(itemCode) {
     return () => {
       cancelled = true;
     };
-  }, [isCollection, isKarnataka, code, pincode, region, pathname]);
+  }, [isSupportedPath, isKarnataka, code, pincode, region, pathname]);
 
   return { active, hideUnavailable, available, loading };
 }
